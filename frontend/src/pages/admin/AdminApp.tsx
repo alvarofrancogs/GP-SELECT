@@ -6,7 +6,6 @@ import { AdminVehicles } from './AdminVehicles';
 import { AdminNewVehicle } from './AdminNewVehicle';
 import { AdminVehicleEditor } from './AdminVehicleEditor';
 import { AdminPreview } from './AdminPreview';
-import '../../styles/interiors.css';
 import '../../styles/vehicles.css';
 import '../../styles/admin.css';
 

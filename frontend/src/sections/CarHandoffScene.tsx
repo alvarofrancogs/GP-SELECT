@@ -101,6 +101,18 @@ export function CarHandoffScene() {
             </div>
             {/* One light over world and cars, so the weather changes the car too. */}
             <div className="car-handoff__grade" data-handoff-grade aria-hidden="true" />
+            {/* Above the frame (under the clock on iPhone) the dawn shows. Once the weather turns, this copy of the
+                sky, mirrored as in the dawn and under the same lights, covers it there. */}
+            <div className="car-handoff__above" data-handoff-above aria-hidden="true">
+              <div className="car-handoff__dawn-sky">
+                <AssetSlot asset={sceneAssets.handoffBright} label="" background priority="low" load={mediaReady} />
+              </div>
+              <div className="car-handoff__dawn-sky" data-handoff-overcast>
+                <AssetSlot asset={sceneAssets.handoffOvercast} label="" background priority="low" load={mediaReady} />
+              </div>
+              <div className="car-handoff__grade" data-handoff-grade />
+              <div className="car-handoff__contrast" data-handoff-contrast />
+            </div>
           </div>
         </div>
       </div>

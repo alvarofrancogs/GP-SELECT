@@ -6,7 +6,6 @@ import { DirectContact } from '../components/DirectContact';
 import { contactConfig, showContactPreview } from '../config/contact';
 import { useLanguage } from '../i18n/useLanguage';
 import type { LeadIntent } from '../lib/submitLead';
-import '../styles/interiors.css';
 
 export function Contact() {
   const { copy } = useLanguage();

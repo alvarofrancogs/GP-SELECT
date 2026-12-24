@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Link, useViewTransitionState } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useLanguage } from '../i18n/useLanguage';
 import { formatKm } from '../lib/vehicleFormat';
 import { openVehicle, preloadVehicle, stopWhenRemoved } from '../lib/vehiclePreload';
-import { useTravel } from '../lib/catalogueReturn';
+import { tapCar } from '../lib/photoFlight';
 import { CarName } from './VehicleSpecs';
 import type { VehicleSummary } from '../types/vehicle';
 
@@ -14,18 +14,16 @@ export function SoldVehicle({ vehicle }: { vehicle: VehicleSummary }) {
   const facts = [vehicle.firstRegistrationYear, formatKm(vehicle.mileageKm, locale)].filter((value) => value !== null).join(' · ');
 
   const to = href(`/vehiculos/${encodeURIComponent(vehicle.slug)}`);
-  const travelling = useViewTransitionState(to);
-  const travel = useTravel(to, { fromCatalogue: true });
   const intent = () => { void preloadVehicle(vehicle.slug); };
 
   return <Link className="sold-vehicle" to={to} state={{ fromCatalogue: true }}
     data-vehicle={vehicle.slug} onPointerEnter={intent} onFocus={intent} onTouchStart={intent}
-    onClick={(event) => { openVehicle(vehicle.slug); travel(event); }}>
+    onClick={() => { openVehicle(vehicle.slug); tapCar(vehicle.slug); }}>
     <div className="sold-vehicle__media">
       {/* The heading already names the car inside this link: a fallback alt would only repeat it. */}
       {image ? <img ref={stopWhenRemoved} src={image.src} alt={image.temporary ? '' : image.alt ?? ''}
-        style={{ objectFit: image.fit, viewTransitionName: travelling ? 'vehicle-photo' : undefined }} width={image.width ?? 1200} height={image.height ?? 900}
-        decoding={travelling ? 'sync' : 'async'} onError={() => setFailed(true)} />
+        style={{ objectFit: image.fit }} width={image.width ?? 1200} height={image.height ?? 900}
+        decoding="async" onError={() => setFailed(true)} />
         : <span className="sold-vehicle__empty type-ui" aria-hidden="true">{copy.vehicles.noImage}</span>}
     </div>
     <div className="sold-vehicle__identity">

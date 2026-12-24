@@ -2,7 +2,6 @@ import { Link } from 'react-router-dom';
 import { ContactForm } from '../components/ContactForm';
 import { useLanguage } from '../i18n/useLanguage';
 import { useRef, useState, type MouseEvent, type ReactNode, type TransitionEvent } from 'react';
-import '../styles/interiors.css';
 
 /** Native <details> with the Home's services accordion motion (interiors.css): CSS unfolds the panel, and the
     details element stays open until it has folded again. All copy stays in the DOM. */

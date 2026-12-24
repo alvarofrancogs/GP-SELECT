@@ -4,7 +4,6 @@ import { guideCopy } from '../i18n/guideCopy';
 import type { GuideSection } from '../i18n/guideCopy';
 import { useLanguage } from '../i18n/useLanguage';
 import { qualificationUrl } from '../lib/qualification';
-import '../styles/interiors.css';
 
 function Section({ section, rows }: { section: GuideSection; rows?: { title: string; body: string }[] }) {
   const titleId = `guide-${section.id}-title`;

@@ -1,7 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useNativeSelect } from '../hooks/useNativeSelect';
 import { opensAbove, scrollOptionIntoView } from '../lib/listbox';
-import '../styles/select.css';
 
 const fold = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 

@@ -7,6 +7,10 @@ import { preloadPublicPage } from './lib/publicPages';
 import './styles/tokens.css';
 import './styles/global.css';
 import './styles/scenes.css';
+// Shared by most pages, and here so that each page's own stylesheet always comes after them. Imported by the pages,
+// the build loaded them last: their general rules won and cropped the catalogue's photographs.
+import './styles/select.css';
+import './styles/interiors.css';
 
 // A data router (instead of <BrowserRouter>) so the admin editor can block navigation with unsaved changes.
 const router = createBrowserRouter([{

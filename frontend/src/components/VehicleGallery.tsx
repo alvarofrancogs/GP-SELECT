@@ -29,9 +29,7 @@ function whenReady(video: HTMLVideoElement, run: () => void) {
   return () => video.removeEventListener('loadedmetadata', run);
 }
 
-export function VehicleGallery({ images, name, video = null, travelling = false }: {
-  images: VehicleImage[]; name: string; video?: string | null; travelling?: boolean;
-}) {
+export function VehicleGallery({ images, name, video = null }: { images: VehicleImage[]; name: string; video?: string | null }) {
   const { copy } = useLanguage();
   const text = copy.vehicles;
   const [active, setActive] = useState(0);
@@ -219,8 +217,6 @@ export function VehicleGallery({ images, name, video = null, travelling = false 
         const small = smallOf(image);
         const isVideo = index === 0 && hasVideo;
         const zoom = !isVideo && !failed.has(small);
-        // Only the cover is on the catalogue card: going back from another photo, the page just crossfades.
-        const shared = travelling && index === active && index === 0;
         return <figure key={`${small}-${index}`} className={`vehicle-gallery__slide${index === active ? ' is-active' : ''}${zoom ? ' is-zoomable' : ''}`}
           onPointerDown={zoom ? down : undefined}
           onClick={zoom ? (event) => {
@@ -228,15 +224,15 @@ export function VehicleGallery({ images, name, video = null, travelling = false 
             if (from && Math.hypot(event.clientX - from.x, event.clientY - from.y) > TAP) return;
             openDialog();
           } : undefined}>
-          {isVideo ? <PhotoFrame size={photoSize(small)} shared={shared}>
-            <video ref={videoRef} src={video!} poster={poster} controls={!shared} muted playsInline loop preload="metadata" onError={() => setFailedVideo(video)}
+          {isVideo ? <PhotoFrame size={photoSize(small)}>
+            <video ref={videoRef} src={video!} poster={poster} controls muted playsInline loop preload="metadata" onError={() => setFailedVideo(video)}
               aria-label={`${text.video} · ${name}`} width={image.width ?? 1500} height={image.height ?? 1000} />
           </PhotoFrame>
           : failed.has(small) ? <div className="vehicle-media-empty type-ui">{text.noImage}</div>
           // Without a card-size copy (admin preview) the photo is the full one: only for the slides around the visitor.
           : !image.smallSrc && index !== active && !reached.has(index) ? <span className="vehicle-photo" />
           : <VehiclePhoto small={small} full={fullOf(image)} load={index === active || (reached.has(index) && openedFor === fulls)}
-            priority={index === active ? 'high' : 'low'} shared={shared} onError={() => fail(small)}
+            priority={index === active ? 'high' : 'low'} onError={() => fail(small)}
             alt={image.temporary ? '' : image.alt ?? `${name} · ${index + 1}`} />}
         </figure>;
       })}

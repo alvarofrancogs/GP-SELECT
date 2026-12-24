@@ -3,20 +3,16 @@
    curtain (GSAP, see Preloader.tsx). */
 .preloader {
   position: fixed;
-  inset: 0 0 auto;
-  /* Taller than the screen: Safari 26 colours its bars after a fixed box of the screen's size (docs/SAFARI-26.md).
-     The logo is centred in the part on view. */
-  height: calc(var(--lvh) * 118);
+  /* Exactly the screen: Safari 26 then paints its bars in this same white while it is up, and forgets the colour
+     once it leaves the document (docs/SAFARI-26.md). */
+  inset: 0;
   z-index: var(--z-preloader);
   display: grid;
-  grid-template-rows: 100vh;
-  align-content: start;
   place-items: center;
   background: var(--color-white);
   color: var(--color-ink);
   will-change: transform;
 }
-@supports (height: 1dvh) { .preloader { grid-template-rows: 100dvh; } }
 /* Same proportions as the artwork (1827 × 317 of ink); each piece sits where it does in the original. */
 .preloader__logo { position: relative; width: clamp(15rem, 44vw, 34rem); aspect-ratio: 1827 / 317; }
 .preloader__piece { position: absolute; display: block; }

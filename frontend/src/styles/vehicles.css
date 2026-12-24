@@ -178,42 +178,12 @@ video.vehicle-gallery__media { display: block; object-fit: contain; }
 .vehicle-gallery__dialog > p { padding-inline: 1rem; margin-top: .5rem; font-size: .75rem; }
 .vehicle-gallery__dialog .vehicle-gallery__controls { justify-content: center; gap: 2rem; margin-top: 0; padding-block: .5rem; }
 
-/* Catalogue ↔ vehicle page. The photo travels as one thing: the group has the shape of the photo as seen at each end
-   (cropped to 4:3 on the card, whole on the page) and the page's copy fills it, so there is no double exposure, no band
-   around it and no jump at either end. On the way in the card's copy stays whole under it, never seen where the live
-   copy paints: one WebKit build does not paint live copies of named elements, and the photo vanished until the end. */
-::view-transition-group(vehicle-photo) { animation-duration: 480ms; animation-timing-function: var(--ease-out); overflow: clip; }
-::view-transition-old(vehicle-photo), ::view-transition-new(vehicle-photo) { width: 100%; height: 100%; object-fit: cover; animation: none; mix-blend-mode: normal; }
-:root:has(.vehicles-page.is-travel-arrival)::view-transition-new(vehicle-photo) { opacity: 0; }
-/* With only one end (back from another photo, for one) it leaves and arrives with its page. */
-:root:has(.is-travel-arrival)::view-transition-old(vehicle-photo):only-child { opacity: 1; animation: vehicle-page-out 100ms linear both; }
-:root:has(.is-travel-arrival)::view-transition-new(vehicle-photo):only-child { opacity: 1; animation: vehicle-page-in 200ms var(--ease-out) 180ms both; }
-/* The rest of the two pages is never seen at once: the old one leaves, then the new one comes in. */
-:root:has(.is-travel-arrival)::view-transition { background: var(--color-paper); }
-:root:has(.is-travel-arrival)::view-transition-old(root) { animation: vehicle-page-out 100ms linear both; }
-:root:has(.is-travel-arrival)::view-transition-new(root) { animation: vehicle-page-in 200ms var(--ease-out) 180ms both; }
-@keyframes vehicle-page-out { to { opacity: 0; } }
-@keyframes vehicle-page-in { from { opacity: 0; } }
-/* The header is not part of that crossfade, and stays over the photo. */
-:root:active-view-transition:has(.vehicle-detail, .vehicles-page) .site-header { view-transition-name: site-header; }
-:root:active-view-transition:has(.vehicle-detail, .vehicles-page) .header-backdrop { view-transition-name: site-header-glass; }
-/* It was put away: it slides back with the photo instead of appearing. */
-::view-transition-group(site-header), ::view-transition-group(site-header-glass) { animation-duration: 480ms; animation-timing-function: var(--ease-out); z-index: 2; }
-::view-transition-group(site-header-glass) { z-index: 1; }
-/* Same words at both ends: the old copy is enough (and, like the photo's, it always paints). */
-::view-transition-new(site-header), ::view-transition-old(site-header-glass) { display: none; }
-::view-transition-old(site-header), ::view-transition-new(site-header-glass) { animation: none; }
-/* A preview playing on a card stays behind in the old page: a second picture under the travelling one. */
-:root:active-view-transition .vehicle-card__video { visibility: hidden; }
-/* A page reached this way must not fade itself in as well. */
-#main-content:has(> .is-travel-arrival) { animation: none; }
-.is-travel-arrival .interior-header__title { animation: none; }
-/* Turned on after opening a car: the router still repeats its transition on the way back. */
-@media (prefers-reduced-motion: reduce) {
-  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
-  ::view-transition-old(*) { display: none; }
-  ::view-transition-new(*) { opacity: 1 !important; }
-}
+/* Catalogue ↔ vehicle page (lib/photoFlight.ts): while its photo travels it lies over the page's text, under the
+   header. The gallery's strip stops clipping meanwhile, and holds the travelling slide only (the others would widen
+   the page). */
+.vehicle-card__media img.is-flying, .sold-vehicle__media img.is-flying { position: relative; z-index: var(--z-ui); }
+.vehicle-gallery__stage.is-flying { position: relative; z-index: var(--z-ui); overflow: visible; background: transparent; }
+.vehicle-gallery__stage.is-flying .vehicle-gallery__slide:not(.is-active) { display: none; }
 
 @media (min-width: 1800px) {
   .vehicle-placeholder__filters { min-height: 111px; }

@@ -125,6 +125,8 @@
 
 /* One hundredth of the large viewport (a phone's toolbar hidden), the unit of the Home's scenes. */
 :root { --lvh: 1vh; }
+/* How much of itself a stuck scene paints above the screen's layout viewport. */
+:root { --above-frame: max(calc(var(--lvh) * 12), 100px); }
 @supports (height: 1lvh) { :root { --lvh: 1lvh; } }
 
 @media (max-width: 1199px) {
