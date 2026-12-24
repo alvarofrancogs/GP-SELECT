@@ -8,6 +8,8 @@
 
 .interior-page [hidden] { display: none; }
 .interior-page :is(.type-lede, p) { text-wrap: pretty; }
+/* Headings share their words between lines instead of leaving one or two alone on the last. */
+.interior-page :is(h1, h2, h3, .type-heading), .planned-page h1 { text-wrap: balance; }
 .interior-page .type-body { font-size: clamp(1rem, 1.15vw, 1.25rem); }
 .interior-page .type-lede { font-size: clamp(1.25rem, 1.85vw, 2rem); }
 .interior-page .type-heading { font-size: clamp(1.4rem, 2.2vw, 2.75rem); }
@@ -27,16 +29,13 @@
 }
 
 .editorial-media { min-width: 0; margin: 0; }
-.editorial-media img, .editorial-media__empty { width: 100%; height: auto; aspect-ratio: 14 / 9; object-fit: cover; background: var(--color-placeholder); }
-.editorial-media--portrait img, .editorial-media--portrait .editorial-media__empty { aspect-ratio: 9 / 11; }
+.editorial-media img { width: 100%; height: auto; aspect-ratio: 14 / 9; object-fit: cover; background: var(--color-placeholder); }
 .editorial-media figcaption { display: flex; justify-content: space-between; gap: 1rem; padding-top: .75rem; font-size: .7rem; line-height: 1.4; color: var(--color-muted); }
 .editorial-media figcaption span { flex-shrink: 0; }
 .editorial-link { display: inline-flex; align-items: baseline; gap: 1em; width: fit-content; max-width: 100%; min-height: 1.5rem; padding-block: .4em; border: 0; border-bottom: 1px solid currentColor; background: none; text-align: left; }
 .editorial-link > span { flex-shrink: 0; transition: transform var(--duration-ui) var(--ease-out); }
 @media (hover: hover) and (pointer: fine) { .editorial-link:hover > span { transform: translateX(.2em); } }
 .interior-band { margin-inline: calc(-1 * var(--page-gutter)); padding: var(--interior-space) var(--page-gutter); background: var(--color-dark); color: var(--color-paper); --interior-rule: var(--color-muted); }
-.interior-band .editorial-media figcaption { color: var(--color-paper); }
-.interior-band .editorial-media img { background: var(--color-muted); }
 .interior-closing { padding-block: var(--interior-space); }
 .interior-closing h2 { max-width: 17ch; font-size: clamp(2.25rem, 5.5vw, 7rem); }
 .interior-closing__links { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2rem 4rem; margin-top: 2.5rem; }
@@ -44,7 +43,7 @@
 
 /* Native editorial choices share one form panel. */
 .contact-paths { display: grid; border: 0; margin: 0; padding: 0; min-width: 0; }
-.contact-paths legend { margin-bottom: 1.5rem; padding: 0; }
+.contact-paths legend { margin-bottom: 1.5rem; padding: 0; font-size: clamp(.78125rem, .9vw, .875rem); }
 .contact-path { position: relative; display: grid; grid-template-columns: 1rem minmax(0, 1fr) auto; align-items: baseline; gap: 1.25rem; cursor: pointer; }
 .contact-path input { appearance: none; width: 1rem; height: 1rem; margin: 0; border: 1px solid var(--color-ink); border-radius: 50%; cursor: pointer; transform: translateY(.1em); }
 .contact-path__arrow { font-size: 1.75rem; transition: transform var(--duration-ui) var(--ease-out); }
@@ -80,6 +79,7 @@
 .contact-field__error { margin-top: .75rem; font-size: .8rem; line-height: 1.4; }
 .interior-page .contact-form-section .contact-preview { margin-top: 2rem; font-size: .8rem; color: var(--color-muted); }
 .contact-submit { margin-top: 1.5rem; }
+@media (max-width: 767px) { .contact-submit { width: 100%; } }
 /* GDPR first layer: small and quiet under the button, but legible (muted ink on paper is AA). */
 .contact-privacy { max-width: 62ch; margin-top: 1.25rem; font-size: .8125rem; line-height: 1.5; color: var(--color-muted); }
 .contact-privacy a { color: var(--color-ink); text-decoration: underline; text-underline-offset: .2em; }
@@ -103,7 +103,6 @@
 /* Sizes stay local to the two editorial pages, including their closing sections. */
 :is(.about-page, .import-page) .type-section {
   font-size: clamp(2.5rem, calc(.5rem + 2.5vw), 3.5rem);
-  text-wrap: balance;
 }
 :is(.about-page, .import-page) .type-heading {
   font-size: clamp(1.375rem, calc(.625rem + .833333vw), 1.625rem);
@@ -171,13 +170,14 @@
 .import-brief__list { list-style: none; padding: 0; margin: 0; }
 .import-brief__list li { padding-block: .875rem; border-bottom: 1px solid var(--interior-rule); }
 .import-brief__list li:first-child { padding-top: 0; }
+.import-brief__list h3 { margin-bottom: .75rem; }
 .import-brief__detail { grid-column: 2; }
 .import-brief__link { margin-top: 1.5rem; }
 .guide-page .import-brief__list a { color: var(--color-ink); text-decoration: underline; text-underline-offset: .2em; }
 /* The row's spacing moves into the link, so the whole row is its tap area; the layout stays the same. */
 .guide-sources li { padding-block: 0; }
 .guide-sources a { display: block; padding-block: .875rem; }
-.guide-sources li:first-child a { padding-top: 0; }
+.guide-sources li:first-child a { padding-top: .375rem; }
 .guide-page .import-brief > div > * + * { margin-top: 1.25rem; }
 .import-closing > .type-body { margin-top: 1.5rem; }
 
@@ -318,7 +318,9 @@
 :is(.contact-direct-first, .contact-content__direct) .direct-contact .editorial-link { margin-block: .75rem 0; }
 .contact-page .contact-introduction { margin-bottom: 1.5rem; }
 .contact-page .contact-fields { grid-template-columns: minmax(0, 1fr); gap: 1.5rem 2rem; margin-top: 1.5rem; }
-.contact-field .select__trigger { min-height: 3.25rem; font-size: 1rem; }
+.contact-field .select__trigger { min-height: 3.25rem; font-size: 1rem; border-bottom-color: var(--color-muted); }
+/* The vehicle picker marks an error like every other field, also in its native (touch) form. */
+.contact-field .select__trigger[aria-invalid='true'], .contact-field .select--native:has([aria-invalid='true']) .select__trigger { border-bottom: 2px solid var(--color-ink); }
 .contact-field .select__value { white-space: normal; overflow-wrap: anywhere; text-align: left; }
 .contact-field .select__list { max-width: min(36rem, calc(100vw - 2 * var(--page-gutter))); }
 .contact-next-section { margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--interior-rule); }
@@ -357,8 +359,10 @@
 .appointments-page .contact-field ::-webkit-date-and-time-value { text-align: left; }
 /* «Appointments» is the longest interior title: below 768 px it may only shrink, so it never overflows a 320 px screen. */
 @media (max-width: 767px) {
-  .appointments-page .interior-header .interior-header__title { font-size: min(clamp(2.375rem, calc(1.21rem + 5.29vw), 3.75rem), 11vw); }
+  .appointments-page .interior-header .interior-header__title { font-size: min(clamp(2.375rem, calc(1.21rem + 5.29vw), 3.75rem), 10.8vw); }
 }
+/* 404 (global.css .planned-page): «encontrada» must still fit a 320 px screen. */
+@media (max-width: 374px) { .planned-page .container h1 { font-size: 12vw; } }
 @media (min-width: 768px) {
   .appointments-page .appointment-field--who { grid-column: auto; }
 }

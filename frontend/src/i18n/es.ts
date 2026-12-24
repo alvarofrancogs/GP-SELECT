@@ -38,6 +38,7 @@ export const es: Dictionary = {
     "closing": "Si el coche que quieres no está aquí, lo buscamos por encargo en el mercado europeo.",
     "find": "Pedir una búsqueda",
     "loading": "Cargando vehículos…",
+    "detailLoading": "Cargando vehículo…",
     "error": "No hemos podido cargar los vehículos.",
     "detailError": "No hemos podido cargar este vehículo.",
     "retry": "Volver a intentar",

@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { enquiriesEnabled } from '../config/contact';
 import { legalConfig } from '../config/legal';
 import { legalPaths, legalUi } from '../i18n/legalCopy';
 import { useLanguage } from '../i18n/useLanguage';
 import { trackEvent } from '../lib/analytics';
+import { focusField, revealField } from '../lib/revealField';
 import { importLimits, submitLead, validateLead, type LeadConfiguration, type LeadDraft, type LeadField, type LeadIntent } from '../lib/submitLead';
 import { vehicleLabel } from '../lib/vehicleFormat';
 import { lastVehicles, listVehicles } from '../services/vehicles';
@@ -75,19 +76,13 @@ export function ContactForm({ configuration, intent, vehicle = '', onNewEnquiry,
     ? ['name', 'email', 'phone', 'delivery', 'make', 'model', 'year', 'mileage', 'budget', 'timeframe', 'message']
     : ['name', 'email', 'phone', ...(intent === 'information' ? [] : ['vehicle' as const]), ...(search ? ['budget' as const] : []), 'message'];
 
-  const focusField = useCallback((field: LeadField) => {
-    const input = document.getElementById(`${id}-${field}`);
-    input?.focus({ preventScroll: true });
-    input?.closest('.contact-field')?.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });
-  }, [id]);
-
   useEffect(() => {
     const field = pendingErrorFocus.current;
     if (!field || feedback.status === 'submitting') return;
     pendingErrorFocus.current = null;
     // The committed render has enabled the field and attached its error description.
-    if (feedback.intent === intent) focusField(field);
-  }, [feedback, intent, focusField]);
+    if (feedback.intent === intent) focusField(`${id}-${field}`);
+  }, [feedback, intent, id]);
 
   function change(field: LeadField, value: string) {
     if (field === 'name' || field === 'email' || field === 'phone') setCommon((current) => ({ ...current, [field]: value }));
@@ -129,7 +124,7 @@ export function ContactForm({ configuration, intent, vehicle = '', onNewEnquiry,
       onNewEnquiry?.();
     }
     setFeedback({ intent, status: 'idle', errors: [] });
-    requestAnimationFrame(() => focusField('name'));
+    requestAnimationFrame(() => focusField(`${id}-name`));
   }
 
   return <section className="contact-form-section" aria-labelledby={`${id}-title`}>
@@ -141,7 +136,7 @@ export function ContactForm({ configuration, intent, vehicle = '', onNewEnquiry,
     </div>
     <form ref={formRef} noValidate onSubmit={handleSubmit} hidden={status === 'success'} aria-busy={submitting}
       // Keyboard focus only: scrolling under a pointer that is pressing a button moves the button away and the click is lost.
-      onFocusCapture={(event) => { if (focusVisible(event.target)) event.target.closest('.contact-field')?.scrollIntoView?.({ block: 'nearest', behavior: 'instant' }); }}>
+      onFocusCapture={(event) => { if (focusVisible(event.target)) revealField(event.target); }}>
       <p className="contact-form__hint type-body">{text.requiredHint}</p>
       <div className="contact-fields">
         {fields.map((field) => {
@@ -169,12 +164,13 @@ export function ContactForm({ configuration, intent, vehicle = '', onNewEnquiry,
                 disabled={stockStatus === 'loading' || submitting} aria-required aria-describedby={describedBy} aria-invalid={invalid ? true : undefined} />
               <p id={`${inputId}-stock`} className="contact-field__hint type-body" role="status">{stockMessage}</p>
               {stockStatus === 'error' ? <button className="editorial-link type-ui" type="button" disabled={submitting} onClick={() => { setStockStatus('loading'); setAttempt((current) => current + 1); }}>{copy.vehicles.retry}<span aria-hidden="true">→</span></button> : null}
-              <button className="editorial-link contact-field__alternative type-ui" type="button" disabled={submitting} onClick={onSearch}>{text.stockAlternative}<span aria-hidden="true">→</span></button>
             </> : field === 'message' ? <textarea {...shared} rows={4} minLength={messageRequired ? 10 : undefined} maxLength={5000} className="type-body" />
               : <input {...shared} className="type-ui" type={field === 'email' ? 'email' : field === 'phone' ? 'tel' : 'text'}
                 placeholder={importing && importField ? importText.placeholders[importField] : undefined}
                 autoComplete={field === 'name' ? 'name' : field === 'phone' ? 'tel' : field === 'email' ? 'email' : 'off'} maxLength={importing && importField ? importLimits[importField] : field === 'budget' ? importing ? 100 : 80 : field === 'phone' ? 30 : 200} />}
             {invalid ? <p id={`${inputId}-error`} className="contact-field__error type-ui">{error}</p> : null}
+            {/* The way out of the list comes after the error, which stays next to its field. */}
+            {stockField && field === 'vehicle' ? <button className="editorial-link contact-field__alternative type-ui" type="button" disabled={submitting} onClick={onSearch}>{text.stockAlternative}<span aria-hidden="true">→</span></button> : null}
           </div>;
         })}
       </div>

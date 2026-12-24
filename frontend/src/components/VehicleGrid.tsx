@@ -24,16 +24,18 @@ export function VehicleGridPlaceholder({ label }: { label: string }) {
   </div>;
 }
 
-export function VehicleGrid({ vehicles, initialCount, onCountChange }: { vehicles: VehicleSummary[]; initialCount?: number; onCountChange?: (count: number) => void }) {
+export function VehicleGrid({ vehicles, initialCount, onCountChange, filtersOpen }: {
+  vehicles: VehicleSummary[]; initialCount?: number; onCountChange?: (count: number) => void; filtersOpen?: boolean;
+}) {
   const { copy } = useLanguage();
   const { search } = useLocation();
   const { containerRef, count, revealMore } = useProgressiveList<HTMLDivElement>(9, '', '.vehicle-card', undefined, initialCount);
   useLayoutEffect(() => { onCountChange?.(count); }, [count, onCountChange]);
   // Opening a car remembers where the list was left, so coming back lands on the same card.
-  const leave = () => rememberCatalogue({ search, scrollY: window.scrollY, count });
+  const leave = () => rememberCatalogue({ search, scrollY: window.scrollY, count, filtersOpen });
   return <>
-    <div ref={containerRef} id="vehicle-results" className="vehicle-grid" onClickCapture={leave}>{vehicles.slice(0, count).map((vehicle) =>
-    <VehicleCard key={vehicle.slug} vehicle={vehicle} state={{ fromCatalogue: true }} />,
+    <div ref={containerRef} id="vehicle-results" className="vehicle-grid" onClickCapture={leave}>{vehicles.slice(0, count).map((vehicle, index) =>
+    <VehicleCard key={vehicle.slug} vehicle={vehicle} state={{ fromCatalogue: true }} priority={index < 3} />,
     )}</div>
     {count < vehicles.length ? <div className="vehicle-grid__more"><button type="button" className="button button--dark" aria-controls="vehicle-results" onClick={revealMore}>{copy.vehicles.showMore}<span aria-hidden="true">↓</span></button></div> : null}
   </>;

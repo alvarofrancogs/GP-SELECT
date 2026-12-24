@@ -52,3 +52,19 @@ it('leaves focus handoff to the page when following a different menu link', () =
   expect(screen.getByTestId('path').textContent).toBe('/vehiculos');
   expect(document.activeElement).not.toBe(toggle);
 });
+
+it('backs white ink where a dark stretch of the Home asks for it, and only there', () => {
+  const stretch = document.body.appendChild(document.createElement('div'));
+  stretch.dataset.darkSurface = '';
+  stretch.dataset.headerSupport = '0.2';
+  let top = 0;
+  stretch.getBoundingClientRect = () => new DOMRect(0, top, 100, 100);
+  const { container } = render(<MemoryRouter><LanguageProvider><Page /></LanguageProvider></MemoryRouter>);
+  const header = container.querySelector('header')!;
+  expect(header.dataset.surface).toBe('dark');
+  expect(header.style.getPropertyValue('--header-support')).toBe('0.2');
+  top = 500;
+  act(() => { window.dispatchEvent(new Event('scroll')); vi.advanceTimersByTime(50); });
+  expect(header.style.getPropertyValue('--header-support')).toBe('');
+  stretch.remove();
+});

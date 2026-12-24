@@ -79,6 +79,8 @@ const listEmbedded = initialList !== null;
 // The last list read in this visit: a later catalogue shows it straight away while it asks for a fresh one,
 // instead of an empty page that jumps when the list arrives.
 let lastList: VehicleSummary[] | null = initialList;
+// When that list was asked for: it knows more than any detail read before.
+let listedAt = initialList ? Date.now() : 0;
 
 /** The last list read in this visit, if any. */
 export function lastVehicles(): VehicleSummary[] | null {
@@ -129,9 +131,11 @@ let prefetched: { at: number; list: Promise<VehicleSummary[]> } | null = null;
 const PREFETCH_TTL = 8000;
 
 async function fetchVehicles(signal?: AbortSignal): Promise<VehicleSummary[]> {
+  const at = Date.now();
   const response = await fetch(API, { signal });
   if (!response.ok) throw new Error(`Vehicle list failed (${response.status})`);
   lastList = ((await response.json()) as VehiclePublicCardDto[]).map(fromPublicCard);
+  listedAt = at;
   return lastList;
 }
 
@@ -164,8 +168,48 @@ async function fetchVehicle(url: string, signal: AbortSignal): Promise<VehicleDe
   return fromPublicDetail((await response.json()) as VehiclePublicDto);
 }
 
+// Details read in this visit: shown at once when the car is asked for again, while a fresh copy is requested.
+const details = new Map<string, { at: number; vehicle: VehicleDetail }>();
+/** A detail this young is not asked for again (a pointer on the card, then the click). */
+const FRESH_MS = 5_000;
+/** Past this, failing to refresh what is on screen is worth saying. */
+const STALE_MS = 60_000;
+
+/** The last detail read for this car, with the price and state of a list read since. */
+export function cachedVehicle(slug: string): VehicleDetail | null {
+  const known = details.get(slug);
+  if (!known) return null;
+  const listed = listedAt > known.at ? lastList?.find((vehicle) => vehicle.slug === slug) : undefined;
+  return listed ? { ...known.vehicle, ...listed, images: known.vehicle.images } : known.vehicle;
+}
+
+export function isStale(slug: string): boolean {
+  const known = details.get(slug);
+  return Boolean(known) && Date.now() - known!.at > STALE_MS;
+}
+
+/** What the last list already says about a car, as the page to show while its detail loads. Its photos are the
+    card-size copies, which `smallSrc` marks: the detail keeps them as `smallSrc` and adds the full ones. */
+export function listedVehicle(slug: string): VehicleDetail | null {
+  const car = lastList?.find((vehicle) => vehicle.slug === slug);
+  return car ? {
+    ...car, images: car.images?.map((image) => ({ ...image, smallSrc: image.src })) ?? null,
+    drivetrain: null, exteriorColour: null, interiorColour: null, provenance: null, history: null,
+    description: null, equipment: null, customSpecifications: null,
+  } : null;
+}
+
 /** Resolves to null when the vehicle is not public (404); any other failure throws. */
 export function getVehicle(slug: string, signal?: AbortSignal): Promise<VehicleDetail | null> {
+  const known = details.get(slug);
+  if (known && known.at >= listedAt && Date.now() - known.at < FRESH_MS) return Promise.resolve(known.vehicle);
   const url = `${API}/${encodeURIComponent(slug)}`;
-  return shared(url, (own) => fetchVehicle(url, own), signal);
+  return shared(url, (own) => {
+    const at = Date.now();
+    return fetchVehicle(url, own).then((vehicle) => {
+      if (vehicle) details.set(slug, { at, vehicle });
+      else details.delete(slug);
+      return vehicle;
+    });
+  }, signal);
 }

@@ -1,23 +1,43 @@
-.scroll-scene { position: relative; background: var(--color-paper); overflow-x: clip; }
-/* Pins are as tall as the large viewport (phone URL bar hidden): with the bar shown they run a little under it,
-   never short of the screen. Pins, overlaps and scroll distances (useGsapScene) all use that one height. */
-.scroll-scene.process-scene[data-motion='scroll'] { margin-block-end: -175vh; margin-block-end: -175lvh; }
-/* The incoming process reaches the top exactly at the end of the hero pin. */
-.scroll-scene.hero-scene[data-motion='scroll'] { margin-block-end: -100vh; margin-block-end: -100lvh; }
-/* The curtain arrives with a soft, tall edge instead of a hard line: a gradient above the section, over the darkened hero. */
-.scroll-scene.process-scene[data-motion='scroll']::before { content: ''; position: absolute; z-index: 1; left: 0; right: 0; bottom: 100%; height: 32svh; pointer-events: none; background: linear-gradient(to bottom, var(--fade-to-dark)); }
-/* Avoid overflow: hidden on ScrollTrigger pins: Chrome counts each pin/unpin as a full-screen layout shift.
-   The section clips the X axis; clip-path preserves the visual crop and flow-root preserves the BFC. */
-.scroll-scene__pin { position: relative; height: 100vh; height: 100lvh; display: flow-root; clip-path: inset(0); isolation: isolate; }
-/* While fixed, a pin's height is frozen in pixels (ScrollTrigger). When a phone's toolbar hides, the screen grows without
-   a refresh (GSAP ignores those resizes on touch screens) and the page showed as a paper band under the scene. There the
-   pinned scene paints up to a quarter of its height below itself, over its section, which takes the warm
-   concrete colour at the foot of the garage. */
-@media (max-width: 1023px), (pointer: coarse) {
-  .scroll-scene__pin.is-pinned { clip-path: inset(0 0 -25% 0); }
-  .scroll-scene.hero-scene[data-motion='scroll'] { background: #bda995; }
-  .hero-handoff::after { content: ''; position: absolute; top: 100%; left: 0; right: 0; height: 25%; background: var(--color-dark); }
+/* The Home is one camera travelling down one world, on native scroll: every scene is a section in normal flow
+   with one sticky frame, and nothing ever slides over a still one. A frame stays stuck for --hold.
+   Frames are taller than 105 % of the screen (their lower part is painted, below the fold): WebKit then never
+   samples them for Safari's bars, which stay see-through (docs/SAFARI-26.md, fixedContainerEdges). */
+.scroll-scene { position: relative; background: var(--color-dark); overflow-x: clip; }
+.scroll-scene__frame { position: relative; isolation: isolate; }
+.scroll-scene__world { position: relative; }
+.hero-stage, .process-stage { position: relative; height: calc(var(--lvh) * 100); display: flow-root; isolation: isolate; }
+.hero-scene { --frame: calc(var(--lvh) * 145); --hold: calc(var(--lvh) * 145); }
+.process-scene { --frame: calc(var(--lvh) * 120); --hold: calc(var(--lvh) * 206.55); }
+@media (max-width: 1023px) {
+  .hero-scene { --hold: calc(var(--lvh) * 45); }
+  .process-scene { --hold: calc(var(--lvh) * 129.6); }
 }
+.scroll-scene[data-motion='scroll'] { height: calc(var(--frame) + var(--hold)); }
+.scroll-scene[data-motion='scroll'] .scroll-scene__frame { position: sticky; top: 0; height: var(--frame); }
+/* Process's empty dark top starts where the hero's take-off left only dark (half its take-off, useGsapScene),
+   so the first word is not long in coming. On phones it starts higher still, over the foot of the garage's fall:
+   there it paints nothing of its own, so the floor's gradient runs on whole under it, without an edge. */
+.scroll-scene.process-scene[data-motion='scroll'] { margin-block-start: calc(var(--lvh) * -15); }
+@media (max-width: 1023px) {
+  .scroll-scene.process-scene[data-motion='scroll'] {
+    --overlap: calc(var(--lvh) * 25);
+    margin-block-start: calc(var(--lvh) * -10 - var(--overlap));
+    background: linear-gradient(transparent var(--overlap), var(--color-dark) var(--overlap));
+  }
+}
+/* Where Process is dark for the header and the catalogue pill: below that overlap, down to where its stage ends
+   (the dawn takes over there). Its words leave upward with the page: under the returning header they pass behind
+   a backing of the same dark, which cannot be seen. */
+.scroll-scene__dark { position: absolute; inset: var(--overlap, 0px) 0 calc(var(--lvh) * 20); pointer-events: none; }
+.scroll-scene[data-motion='static'] .scroll-scene__dark { inset: 0; }
+
+/* The descent under the hero: the floor continues and falls into the dark along the same smoothstep as every
+   dark edge. Its end is exactly the dark Process starts with. */
+.hero-scene .scroll-scene__world { clip-path: inset(0); }
+.hero-descent { position: relative; z-index: 1; height: calc(var(--lvh) * 45); background: linear-gradient(to bottom, var(--fade-to-dark)); }
+/* Where the fall is dark enough for white ink (header, catalogue pill). */
+.hero-descent__dark { position: absolute; inset: 50% 0 0; }
+.scroll-scene[data-motion='static'] .hero-descent { display: none; }
 .scene-background { position: absolute; inset: 0; z-index: var(--z-background); }
 .asset-slot { position: relative; width: 100%; height: 100%; }
 .asset-slot picture { display: block; width: 100%; height: 100%; }
@@ -33,11 +53,11 @@
 .scene-description { position: absolute; z-index: var(--z-content); left: calc(var(--page-gutter) + var(--space-2)); max-width: 25ch; font-size: var(--text-body); font-weight: var(--weight-body); letter-spacing: var(--tracking-body); line-height: var(--leading-body); }
 .hero-description { top: 52%; max-width: none; white-space: pre-line; font-family: var(--font-family); font-stretch: var(--width-extended); font-size: var(--hero-copy-size); font-weight: var(--weight-extended-copy); line-height: var(--hero-copy-leading); letter-spacing: var(--hero-copy-tracking); }
 /* Wall and floor meet at the cropped baseboard, independent of either photograph's cover crop.
-   Tire contact is 36% into that same floor. Container units follow the frozen pin height on iOS,
+   Tire contact is 36% into that same floor. Container units follow the stage's large-viewport height on iOS,
    including the 640px static layout, rather than the changing browser-toolbar viewport. */
-.hero-scene .scroll-scene__pin {
+.hero-stage {
   /* The car sits low, with little floor below it (the catalogue pill stays away over the hero),
-     but above a phone's toolbar when it is showing. The floor runs on below the pin, cropped. */
+     but above a phone's toolbar when it is showing. The floor runs on below the stage, into the descent. */
   --hero-contact-y: min(90cqh, 100svh - 2.5rem);
   --hero-floor-height: 23cqh;
   --hero-floor-top: calc(var(--hero-contact-y) - var(--hero-floor-height) * .36);
@@ -55,9 +75,9 @@
 .hero-wall .asset-slot img { object-position: center bottom; }
 .hero-floor { position: absolute; z-index: var(--z-background); top: var(--hero-floor-top); height: var(--hero-floor-height); left: 0; width: 100%; pointer-events: none; }
 /* Separate cover/fill crops keep the wall-floor seam stable at every aspect ratio.
-   Both layers are stationary. The continuation covers retreating mobile browser chrome. */
+   Both layers are stationary. The continuation runs under the whole descent. */
 .hero-floor .asset-slot img { object-fit: fill; }
-.hero-floor::after { content: ''; position: absolute; top: 100%; left: 0; width: 100%; height: 26lvh; background: #bda995; }
+.hero-floor__onward { position: absolute; top: calc(100% - 2px); left: 0; width: 100%; height: calc(var(--lvh) * 38); transform: scaleY(-1); }
 .hero-media { position: absolute; z-index: var(--z-media); left: calc(100% - var(--hero-car-width) * .75); width: var(--hero-car-width); top: var(--hero-contact-y); aspect-ratio: 4000 / 1333; translate: 0 -94.674%; transform-origin: 50% 94.674%; pointer-events: none; }
 .hero-media .asset-slot img { object-fit: contain; }
 /* Without the roll (reduced motion, short screens) the car rests where the roll ends: whole and centred. */
@@ -71,14 +91,10 @@
 .hero-scene .hero-title, .hero-scene .hero-description { color: #000; }
 .hero-scene .asset-slot--background .asset-slot__caption { display: none; }
 .scene-handoff { position: absolute; inset: 0; z-index: var(--z-handoff); opacity: 0; pointer-events: none; }
-.scene-handoff--dark { background: var(--color-dark); }
-.scene-handoff--light { background: var(--color-placeholder); }
-/* Even all over, like lights going down: a veil lighter at the foot left a pale band between it and the curtain. */
+/* Even all over, like lights going down: a veil lighter at the foot left a pale band above the dark. It covers
+   stage and descent alike, so no line shows where one meets the other. */
 .hero-handoff { z-index: 2; background: var(--color-dark); }
-/* Opaque on purpose: if a hard scroll outruns the pin for a frame, dark shows under Process, never the hero behind it. */
-/* Shared box and centre anchor keep the 1px source difference below a rendered pixel. */
-.process-scene { color: var(--color-paper); background: var(--color-dark); }
-.process-background { background: var(--color-dark); }
+.process-scene { color: var(--color-paper); }
 .process-intro { position: absolute; top: 16%; left: var(--page-gutter); right: var(--page-gutter); display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-6); }
 .process-intro h2 { font-stretch: var(--type-fine-width); font-size: clamp(.875rem, 1.142vw, 1.375rem); font-weight: var(--type-fine-weight); letter-spacing: var(--type-fine-tracking); line-height: var(--type-fine-leading); }
 .process-words { position: absolute; top: 28%; left: var(--page-gutter); right: var(--page-gutter); margin: 0; padding: 0; list-style: none; }
@@ -95,7 +111,7 @@
 @media (min-width: 768px) and (max-width: 1199px) {
   .hero-title { top: 33%; }
   .hero-description { top: 47%; max-width: calc(100% - var(--page-gutter) * 2); }
-  .hero-scene .scroll-scene__pin { --hero-title-top: 33cqh; --hero-car-cap: min(96cqw, 140cqh); }
+  .hero-stage { --hero-title-top: 33cqh; --hero-car-cap: min(96cqw, 140cqh); }
   .process-detail { max-width: 18ch; }
 }
 @media (max-width: 767px) {
@@ -104,7 +120,7 @@
   .hero-description { top: 49%; max-width: calc(100% - var(--page-gutter) * 2); }
   .scene-description { left: var(--page-gutter); }
   /* Stacked headline high above: on phones the width sets the car's size. */
-  .hero-scene .scroll-scene__pin { --hero-car-width: min(100cqw, 140cqh); }
+  .hero-stage { --hero-car-width: min(100cqw, 140cqh); }
   .asset-slot--background .asset-slot__caption { top: calc(var(--header-height) + var(--space-4)); }
   .process-intro { top: 19%; flex-direction: column; gap: var(--space-4); }
   .process-intro h2 { font-size: .8333rem; }
@@ -115,11 +131,11 @@
   .process-detail { gap: 2px; width: auto; max-width: 34ch; margin-left: 0; font-size: .75rem; }
 }
 @media (max-height: 599px) {
-  .scroll-scene[data-motion='static'] .scroll-scene__pin { min-height: 640px; }
+  .scroll-scene[data-motion='static'] :is(.hero-stage, .process-stage) { min-height: 640px; }
   .hero-title { top: 27%; }
   .hero-description { top: 48%; }
   /* The static frame is 640px tall, not the screen: it is not bounded by the phone's toolbar. */
-  .hero-scene .scroll-scene__pin { --hero-contact-y: 90cqh; --hero-title-top: 27cqh; --hero-title-size: min(var(--hero-size), 3rem); }
+  .hero-stage { --hero-contact-y: 90cqh; --hero-title-top: 27cqh; --hero-title-size: min(var(--hero-size), 3rem); }
   /* Two mobile title lines still need a clear description lane on a short landscape screen. */
   .hero-scene .hero-title { font-size: min(var(--hero-size), 3rem); }
   .hero-scene .hero-title > span:last-child { font-size: inherit; }

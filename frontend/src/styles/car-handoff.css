@@ -5,19 +5,63 @@
   --handoff-side: none;
   --car-top: 20%;
   --car-height: 58%;
+  /* Sky painted below the screen (the frame is never shorter than 118 % of it, see scenes.css). */
+  --sky-below: calc(var(--lvh) * 20);
+  --sky-height: calc(var(--lvh) * 100 + var(--sky-below));
+  --dawn: calc(var(--lvh) * 28);
+  /* How far the camera has risen when the frame lets go (useCarHandoffScene reads it from .car-handoff__onward). */
+  --take-off: calc(var(--lvh) * 15);
   position: relative;
   z-index: 0;
-  overflow-x: clip;
+  background: var(--color-dark);
 }
-/* See the ScrollTrigger pin clipping note in scenes.css. */
-/* This scene has no controls. Its transparent pin must let Process receive pointer events. */
-.car-handoff__pin { position: relative; height: 100vh; height: 100lvh; display: flow-root; clip-path: inset(0); isolation: isolate; background: var(--color-paper); pointer-events: none; }
+.car-handoff__frame, .car-handoff__camera { position: relative; }
+.car-handoff__stage { position: relative; height: calc(var(--lvh) * 100); display: flow-root; isolation: isolate; }
 .car-handoff__panel { position: absolute; inset: 0; }
+
+/* Scrolling: the dawn, then the sky stuck while its choreography plays (useCarHandoffScene: at(4.9) - STICK). */
+/* The dawn starts over Process's empty foot (dark on dark), so its first light comes in while the last step leaves. */
+.car-handoff[data-motion='scroll'] { --hold: calc(var(--lvh) * 352.75); height: calc(var(--dawn) + var(--sky-height) + var(--hold)); margin-top: calc(var(--lvh) * -40); padding-top: var(--dawn); }
+@media (max-width: 1023px) { .car-handoff[data-motion='scroll'] { --hold: calc(var(--lvh) * 228.25); --take-off: calc(var(--lvh) * 10); } }
+/* Nothing painted below the sticky frame may reach Services; the dawn above it stays. Clipped on the frame itself:
+   overflow: hidden on the section would stop it sticking, and overflow: clip is missing before Safari 16. */
+.car-handoff[data-motion='scroll'] .car-handoff__frame { position: sticky; top: 0; height: var(--sky-height); clip-path: inset(-100% 0 0); }
+.car-handoff[data-motion='scroll'] .car-handoff__camera { height: 100%; }
+.car-handoff[data-motion='scroll'] .car-handoff__world { bottom: calc(-1 * var(--sky-below)); }
+.car-handoff[data-motion='scroll'] :is(.car-handoff__grade, .car-handoff__contrast) { bottom: calc(-1 * (var(--sky-below) + var(--take-off))); }
+.car-handoff__onward { position: absolute; top: calc(100% - 1px); left: 0; width: 100%; height: calc(var(--take-off) + 1px); overflow: hidden; }
+.car-handoff__onward > div { height: calc(var(--sky-height) + 2px); transform: scaleY(-1); }
+
+/* The dawn: Process's dark opens onto the sky from above the clouds. It is the sky's own bright plate, mirrored
+   right above the frame, so the two meet without a seam, under night along the same smoothstep as every dark
+   edge. Kept short, and through night blue on the way: a long fade of plain black over white cloud hung as a
+   dirty grey curtain over the sky. */
+.car-handoff__dawn { position: absolute; left: 0; right: 0; bottom: 100%; height: var(--dawn); }
+/* No edge of the plates is ever on screen: at a fraction of a pixel it drew a hairline. They end under the solid
+   part of the night above, and under the frame's own sky below, which starts 2px over it (the shared light,
+   multiplied over a half-covered row of pixels, painted it white). */
+.car-handoff__dawn-plates { position: absolute; inset: 4% 0 0; overflow: hidden; }
+.car-handoff[data-motion='scroll'] .car-handoff__world { top: -2px; }
+.car-handoff__dawn-sky { position: absolute; left: 0; right: 0; bottom: 0; height: var(--sky-height); transform: scaleY(-1); }
+.car-handoff__dawn-night {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(to top, rgb(74 108 156 / 0), rgb(70 104 152 / .03) 10%, rgb(62 94 142 / .1) 20%, rgb(52 80 126 / .22) 30%,
+      rgb(42 66 108 / .35) 40%, rgb(32 52 88 / .5) 50%, rgb(24 40 70 / .65) 60%, rgb(18 30 52 / .78) 70%,
+      rgb(13 20 34 / .9) 80%, rgb(10 14 22 / .97) 90%, var(--color-dark)) bottom / 100% 94% no-repeat,
+    linear-gradient(var(--color-dark), var(--color-dark)) top / 100% calc(6% + 1px) no-repeat;
+}
+/* Where the dawn is dark enough for white ink (header, catalogue pill). It reaches above the dawn: the camera
+   lands from lower down, and that stretch is the same night. */
+.car-handoff__dawn-dark { position: absolute; inset: calc(var(--lvh) * -15) 0 49%; }
+.car-handoff[data-motion='static'] .car-handoff__dawn { display: none; }
 
 /* The world stays still while the car moves: only the weather changes. */
 .car-handoff__world { position: absolute; inset: 0; z-index: 1; }
 .car-handoff__overcast { position: absolute; inset: 0; opacity: 0; }
 .car-handoff[data-motion='scroll'] :is(.car-handoff__world--static, .car-handoff__car--static) { display: none; }
+.car-handoff[data-motion='static'] .car-handoff__onward { display: none; }
 
 /* Both views share one box and scale around its centre; assets never adjust the motion. */
 .car-handoff__car {
@@ -34,6 +78,8 @@
 .car-handoff__layer { position: absolute; inset: 0; }
 .car-handoff__layer .asset-slot img { object-fit: contain; }
 .car-handoff .asset-slot__caption { display: none; }
+/* Each sky keeps to its own box: phones draw it wider than the screen. */
+:is(.car-handoff__world, .car-handoff__dawn-sky) .asset-slot { overflow: hidden; }
 /* Curtain: a tall gradient mask on the photograph; shrinking it lifts the photograph off from tail to nose,
    with a long soft edge, and uncovers the cutaway underneath. */
 .car-handoff__photo {
@@ -43,14 +89,6 @@
   mask-repeat: no-repeat;
 }
 
-/* Process's dark lifts off the sky: a block as tall as the screen, then a soft edge (--veil-edge, a share of the
-   screen) long enough to read as light coming up rather than a smudged band. The block overlaps the edge by 1px
-   so no hairline of sky shows between the two layers. */
-.car-handoff__veil { --veil-edge: .5; display: none; position: absolute; inset: 0 0 auto; z-index: 9; height: calc(100% * (1 + var(--veil-edge))); pointer-events: none;
-  background:
-    linear-gradient(var(--color-dark), var(--color-dark)) top / 100% calc(100% / (1 + var(--veil-edge)) + 1px) no-repeat,
-    linear-gradient(to top, var(--fade-to-dark)) bottom / 100% calc(100% - 100% / (1 + var(--veil-edge))) no-repeat; }
-.car-handoff[data-motion='scroll'] .car-handoff__veil { display: block; }
 .car-handoff__grade { position: absolute; inset: 0; z-index: 7; background: #fff; mix-blend-mode: multiply; pointer-events: none; }
 /* Darken the whole sky a little and the two text lanes most. A clear middle read as two dark bars beside the car;
    with part of the shade over it, the frame darkens as one. */
@@ -129,19 +167,15 @@
   .car-handoff [data-layout='right'] .car-handoff__fact { margin-left: 0; }
   .car-handoff__fact { max-width: 40ch; margin-top: var(--space-3); font-size: .75rem; }
   .car-handoff__interlude { top: 16%; bottom: auto; left: var(--page-gutter); right: var(--page-gutter); max-width: none; text-align: left; font-size: 1.375rem; }
-  .car-handoff__contrast { background: linear-gradient(to bottom, rgb(16 17 18 / .32) 70%, transparent); }
-  /* See the pin note in scenes.css: while fixed, the world and its light reach a quarter below the pin, so a hiding
-     toolbar uncovers more sky instead of the page. */
-  .car-handoff__pin.is-pinned { clip-path: inset(0 0 -25% 0); }
-  .car-handoff[data-motion='scroll'] :is(.car-handoff__world, .car-handoff__grade) { bottom: -25%; }
+  .car-handoff__contrast { background: linear-gradient(to bottom, rgb(16 17 18 / .32) calc(var(--lvh) * 70), transparent calc(var(--lvh) * 100)); }
   /* The sky's white middle is the car's clear lane. A portrait crop showed only that lane, a blank screen: phones see
      the middle 70 % of the sky, its blue sides included, drawn a little taller (soft cloud streaks bear it). */
-  .car-handoff__world .asset-slot img { width: 143%; max-width: none; margin-left: -21.5%; object-fit: fill; }
+  :is(.car-handoff__world, .car-handoff__dawn-sky) .asset-slot img { width: 143%; max-width: none; margin-left: -21.5%; object-fit: fill; }
 }
 
 /* Still frames keep every line in normal flow. The car has its own column (row on phones),
    so translations and larger text can grow the frame without crossing its silhouette. */
-.car-handoff[data-motion='static'] .car-handoff__pin { height: auto; }
+.car-handoff[data-motion='static'] .car-handoff__stage { height: auto; }
 .car-handoff[data-motion='static'] .car-handoff__panel {
   position: relative;
   display: grid;

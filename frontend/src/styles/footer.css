@@ -9,9 +9,6 @@
   padding: var(--space-8) var(--page-gutter) calc(var(--space-6) + env(safe-area-inset-bottom));
 }
 
-/* Reserve room only when CatalogueCta actually renders its fixed link. */
-.site-footer:has(+ .catalogue-cta) { padding-bottom: calc(var(--space-6) + 4.5rem + env(safe-area-inset-bottom)); }
-
 .footer-main {
   display: grid;
   grid-template-columns: minmax(0, .7fr) minmax(0, 1fr);
@@ -68,7 +65,7 @@
   line-height: 1.5;
   text-transform: uppercase;
 }
-.footer-bottom p { opacity: .7; }
+.footer-bottom p { opacity: .7; white-space: nowrap; }
 .footer-legal { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); margin-right: auto; opacity: .7; }
 .footer-legal a, .footer-legal button { padding-block: .3rem; margin-block: -.3rem; }
 /* The button that reopens the cookie notice reads as one more legal link. */
@@ -86,6 +83,17 @@
 
 @media (max-width: 767px) {
   .site-footer { padding-top: var(--space-6); }
-  .footer-main { grid-template-columns: 1fr; gap: var(--space-7); }
-  .footer-bottom { align-items: flex-start; flex-direction: column; }
+  .footer-main { grid-template-columns: 1fr; gap: var(--space-6); }
+  .footer-bottom { align-items: flex-start; flex-direction: column; gap: var(--space-2); }
+  /* The flags' 44 px boxes overhang, so the flags themselves start on the page's left margin. */
+  .footer-bottom .language-switcher { margin-inline: -.625rem; }
+}
+
+/* Phones and touch screens: legible small print, and every link its own 44 px row, so no two areas overlap. */
+@media (max-width: 767px), (pointer: coarse) {
+  .footer-bottom { font-size: max(var(--text-label), .75rem); letter-spacing: .08em; }
+  .footer-nav, .footer-bottom { --tap: 100%; }
+  .footer-nav { row-gap: 0; }
+  .footer-legal { row-gap: 0; }
+  .footer-nav a, .footer-legal a, .footer-legal button { display: inline-flex; align-items: center; min-width: 2.75rem; min-height: 2.75rem; margin-block: 0; padding-block: 0; }
 }

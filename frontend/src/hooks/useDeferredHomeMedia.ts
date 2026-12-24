@@ -1,8 +1,8 @@
 import { useEffect, useState, type RefObject } from 'react';
 
-/** Native lazy loading sees pinned/overlapping scenes as nearby before their pins are built.
-    Keep URLs out of the DOM until the hero has painted and its curtain is gone. A nearby scene
-    can also start as soon as the curtain leaves (restored scroll or reduced motion). */
+/** Native lazy loading counts the scenes right under the hero as nearby on the first paint. Keep URLs out of
+    the DOM until the hero has painted and its curtain is gone. A nearby scene can also start as soon as the
+    curtain leaves (restored scroll or reduced motion). */
 export function useDeferredHomeMedia(sectionRef: RefObject<HTMLElement | null>) {
   const [ready, setReady] = useState(false);
 

@@ -144,6 +144,7 @@ export interface VehicleCopy extends InteriorHeaderCopy {
   loading: string;
   error: string;
   detailError: string;
+  detailLoading: string;
   retry: string;
   back: string;
   notFound: string;

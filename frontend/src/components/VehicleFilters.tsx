@@ -40,12 +40,12 @@ function RangeInput({ param, value, label, placeholder, onChange }: {
     onKeyDown={(event) => { if (event.key === 'Enter') commit(draft, false); }} />;
 }
 
-export function VehicleFilters({ vehicles, params, onChange, count, onClear }: {
+export function VehicleFilters({ vehicles, params, onChange, count, onClear, open, onToggle }: {
   vehicles: VehicleSummary[]; params: URLSearchParams; onChange: Change; count: number; onClear: () => void;
+  open: boolean; onToggle: () => void;
 }) {
   const { copy } = useLanguage();
   const text = copy.vehicles;
-  const [open, setOpen] = useState(false);
   const id = useId();
   const facets = useMemo(() => getFacets(vehicles), [vehicles]);
   const sorts = useMemo(() => availableSorts(vehicles), [vehicles]);
@@ -55,7 +55,7 @@ export function VehicleFilters({ vehicles, params, onChange, count, onClear }: {
   const sortLabels: Record<string, string> = { priceAsc: text.priceAsc, priceDesc: text.priceDesc, year: text.yearSort, km: text.kmSort };
   const orders = [{ value: '', label: text.recent }, ...sorts.map((value) => ({ value, label: sortLabels[value] }))];
   return <div className="vehicle-filters type-ui">
-    <button type="button" className="vehicle-filters__toggle editorial-link" aria-expanded={open} aria-controls="vehicle-filter-fields" onClick={() => setOpen(!open)}>{text.filters}<span aria-hidden="true">{open ? '↑' : '→'}</span></button>
+    <button type="button" className="vehicle-filters__toggle editorial-link" aria-expanded={open} aria-controls="vehicle-filter-fields" onClick={onToggle}>{text.filters}<span className="editorial-disclosure__indicator" aria-hidden="true" /></button>
     <div id="vehicle-filter-fields" className={`vehicle-filters__fields${open ? ' is-open' : ''}`}>
       {choiceKeys.map((key) => {
         const options = facets.find((facet) => facet.key === key)!.options;

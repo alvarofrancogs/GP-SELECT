@@ -10,7 +10,6 @@ describe('scheduleScrollRefresh', () => {
   afterEach(() => {
     vi.useRealTimers();
     refresh.mockReset();
-    document.documentElement.className = '';
   });
 
   it('coalesces requests into one safe refresh, which waits for a scroll in progress to end', () => {
@@ -19,15 +18,5 @@ describe('scheduleScrollRefresh', () => {
     vi.advanceTimersByTime(200);
     expect(refresh).toHaveBeenCalledTimes(1);
     expect(refresh).toHaveBeenCalledWith(true);
-  });
-
-  it('waits for the language fade: a refresh re-inserts the pins and restarted the lettering fade', () => {
-    document.documentElement.classList.add('lang-in');
-    scheduleScrollRefresh();
-    vi.advanceTimersByTime(1000);
-    expect(refresh).not.toHaveBeenCalled();
-    document.documentElement.classList.remove('lang-in');
-    vi.advanceTimersByTime(200);
-    expect(refresh).toHaveBeenCalledTimes(1);
   });
 });

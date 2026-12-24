@@ -5,6 +5,7 @@ import { legalConfig } from '../config/legal';
 import { legalPaths, legalUi } from '../i18n/legalCopy';
 import { useLanguage } from '../i18n/useLanguage';
 import { trackEvent } from '../lib/analytics';
+import { focusField } from '../lib/revealField';
 import {
   appointmentFields, appointmentLimits, lastBookableDay, localDay, submitAppointment, validateAppointment,
   type AppointmentDraft, type AppointmentField,
@@ -36,7 +37,7 @@ export function AppointmentForm() {
     if (!field) return;
     pendingFocus.current = null;
     // The committed render has attached the error description the screen reader reads with the field.
-    document.getElementById(`${id}-${field}`)?.focus();
+    focusField(`${id}-${field}`);
   }, [errors, id]);
 
   function change(field: AppointmentField, value: string) {
@@ -77,7 +78,7 @@ export function AppointmentForm() {
     // After a real send the next request starts empty; a preview goes back to its data.
     if (status === 'sent') setDraft(emptyDraft);
     setStatus('idle');
-    requestAnimationFrame(() => document.getElementById(`${id}-date`)?.focus());
+    requestAnimationFrame(() => focusField(`${id}-date`));
   }
 
   return <section className="contact-form-section appointment-form" aria-labelledby={`${id}-title`}>
