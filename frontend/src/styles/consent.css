@@ -44,5 +44,15 @@
 @media (hover: hover) and (pointer: fine) { .consent-banner button:hover { background: var(--color-ink); color: var(--color-white); } }
 .consent-banner :focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 
+/* Phones (also sideways): the same card, tighter, so it covers less of the first screen. */
+@media (max-width: 767px), (max-height: 500px) {
+  .consent-banner { bottom: max(.75rem, calc(env(safe-area-inset-bottom) + .5rem)); padding: var(--space-4); font-size: .8125rem; line-height: 1.4; }
+  .consent-banner h2 { font-size: .75rem; }
+  .consent-banner p { margin-top: var(--space-2); font-stretch: var(--type-body-width); }
+  .consent-banner__actions { gap: var(--space-2); margin-top: var(--space-3); }
+}
+/* Sideways there is width to spare and little height: a wider card takes fewer lines. */
+@media (max-height: 500px) { .consent-banner { width: min(36rem, calc(100vw - 2 * var(--page-gutter))); } }
+
 /* The notice and the catalogue pill share the bottom edge: the pill returns once the visitor chooses. */
 .site-layout:has(.consent-banner) .catalogue-cta:not(:focus-visible) { opacity: 0; pointer-events: none; }

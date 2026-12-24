@@ -7,10 +7,13 @@ type ScrollSceneProps = {
   className?: string;
   children: ReactNode;
   labelledBy?: string;
+  /** The whole scene is dark: the header and the catalogue pill take white ink over it. */
+  dark?: boolean;
 };
 
-export function ScrollScene({ id, kind, className = '', children, labelledBy }: ScrollSceneProps) {
-  const { sectionRef, pinRef } = useGsapScene(kind, id);
+/** A section in normal flow holding one sticky frame (scenes.css). The frame holds the scene's world. */
+export function ScrollScene({ id, kind, className = '', children, labelledBy, dark }: ScrollSceneProps) {
+  const sectionRef = useGsapScene(kind);
 
   return (
     <section
@@ -20,8 +23,9 @@ export function ScrollScene({ id, kind, className = '', children, labelledBy }: 
       data-scene={kind}
       aria-labelledby={labelledBy}
     >
-      <div ref={pinRef} className="scroll-scene__pin" data-scene-pin>
-        {children}
+      {dark && <div className="scroll-scene__dark" data-dark-surface data-header-support="1" aria-hidden="true" />}
+      <div className="scroll-scene__frame" data-scene-frame>
+        <div className="scroll-scene__world" data-scene-world>{children}</div>
       </div>
     </section>
   );

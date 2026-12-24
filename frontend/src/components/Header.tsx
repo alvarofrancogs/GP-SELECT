@@ -6,6 +6,7 @@ import { LanguageSwitcher } from './LanguageSwitcher';
 import { scrollToTop } from '../lib/scrollToTop';
 import { footerCopy } from '../i18n/footerCopy';
 import { matchPage, pageKey } from '../i18n/routes';
+import { homeThemeColor, setThemeColor, THEME } from '../lib/themeColor';
 
 // Matches the curtain's closing transition in global.css: the page stays locked until it has lifted.
 const MENU_CLOSE_MS = 420;
@@ -15,22 +16,24 @@ const BEHIND_MENU = '#main-content, .site-footer, .catalogue-cta, .skip-link';
 const SCENES = '#hero, #criterio, #coches';
 // Scroll needed in one direction before the header hides or comes back (ignores jitter).
 const QUICK_RETURN_PX = 8;
-// These dark layers turn the header white when no scene sets its tone: Process, its veil lifting
-// off the car scene (no pointer events, so measured by position), dark bands and the footer.
-const DARK_LAYERS = '.process-scene, [data-handoff-veil], .interior-band, .site-footer';
+// Dark stretches that turn the header white: those marked in the Home's scenes (Process, the foot of the
+// garage's fall, the top of the dawn; no background of their own, so measured by position), dark bands and
+// the footer.
+const DARK_LAYERS = '[data-dark-surface], .interior-band, .site-footer';
 
-function darkUnder(y: number) {
-  return Array.from(document.querySelectorAll<HTMLElement>(DARK_LAYERS)).some((layer) => {
-    const box = layer.getBoundingClientRect();
-    return box.top <= y && box.bottom > y && Number(getComputedStyle(layer).opacity) > 0.5;
-  });
+function covers(element: Element, y: number) {
+  const box = element.getBoundingClientRect();
+  return box.top <= y && box.bottom > y;
 }
+
+// The last one in the document: inner and later stretches lie over the others.
+const darkUnder = (y: number) => Array.from(document.querySelectorAll<HTMLElement>(DARK_LAYERS)).filter((layer) => covers(layer, y)).pop();
 
 /** Tone of the full-width surface under the header line, or null over a scene. */
 function surfaceAt(y: number): 'light' | 'dark' | null {
   const width = window.innerWidth;
   const top = document.elementsFromPoint(width / 2, y)
-    .find((element) => !element.closest('.site-header, .header-backdrop, .catalogue-cta, .preloader, .safari-edge-guard'));
+    .find((element) => !element.closest('.site-header, .header-backdrop, .catalogue-cta, .preloader'));
   if (!top || top.closest(SCENES)) return null;
   // Cards and photographs are not surfaces: only a full-width block with a solid colour counts.
   for (let node: Element | null = top; node; node = node.parentElement) {
@@ -68,34 +71,38 @@ export function Header() {
     const scenes = ['hero', 'coches']
       .map((id) => document.getElementById(id))
       .filter((scene): scene is HTMLElement => scene !== null);
-    const heroPin = document.querySelector<HTMLElement>('.hero-scene .scroll-scene__pin');
+    const hero = document.getElementById('hero');
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     let frame = 0;
     function updateContrast() {
       if (!header) return;
-      const source = scenes.find((scene) => scene.dataset.headerTone);
-      if (source) {
-        header.dataset.tone = source.dataset.headerTone;
-        header.dataset.toneScene = source.id;
+      const y = header.offsetHeight / 2;
+      const dark = darkUnder(y);
+      // A scene's tone counts only while that scene is what lies under the header.
+      const under = dark ? undefined : scenes.find((scene) => covers(scene, y));
+      const tone = under?.dataset.headerTone;
+      if (under && tone) {
+        header.dataset.tone = tone;
+        header.dataset.toneScene = under.id;
       } else {
         delete header.dataset.tone;
         delete header.dataset.toneScene;
       }
       // Without the blend, the header takes the colour of whatever is under it when no scene sets its tone.
-      if (!source && darkUnder(header.offsetHeight / 2)) header.dataset.surface = 'dark';
+      if (dark) header.dataset.surface = 'dark';
       else delete header.dataset.surface;
-      // The garage has an explicit contrast surface, including the unpinned reduced-motion view.
-      // Keep the existing published tone schedule; remove this as soon as Process covers the header.
-      const y = header.offsetHeight / 2;
-      const heroBox = heroPin?.getBoundingClientRect();
-      const overHero = heroBox && heroBox.top <= y && heroBox.bottom > y && !darkUnder(y);
-      if (overHero) header.dataset.heroSurface = source?.id === 'hero' && source.dataset.headerTone === 'dark' ? 'dark' : 'light';
+      // The garage has an explicit contrast surface, including the reduced-motion view.
+      const garage = hero !== null && under === hero;
+      if (garage) header.dataset.heroSurface = tone === 'dark' ? 'dark' : 'light';
       else delete header.dataset.heroSurface;
-      if (overHero && source?.id === 'hero' && source.dataset.headerTone === 'dark') {
-        header.style.setProperty('--hero-header-support', source.dataset.headerSupport ?? '0');
-      } else {
-        header.style.removeProperty('--hero-header-support');
-      }
+      // Where a gradient leaves neither ink enough contrast, the dark stretch or the scene under white ink asks
+      // for a soft dark backing behind the header.
+      const support = dark?.dataset.headerSupport ?? (tone === 'dark' ? under?.dataset.headerSupport : undefined);
+      if (support) header.style.setProperty('--header-support', support);
+      else header.style.removeProperty('--header-support');
+
+      // The browser's own bar, where it takes a colour, matches what is at the top of the page.
+      if (hero) setThemeColor(homeThemeColor(dark ? THEME.dark : THEME.paper));
     }
     // Never cancel a pending frame: while a scrubbed scene keeps publishing its tone, that would
     // starve the update and leave the previous contrast on screen.
@@ -107,15 +114,15 @@ export function Header() {
     // Scrubbed scenes keep moving after the scroll stops, so follow their tone directly.
     const observer = new MutationObserver((records) => {
       // The hero publishes tone and backing together. Apply both before paint, without a
-      // second RAF of delay behind its veil; other scenes keep their existing schedule.
+      // second RAF of delay behind its dimming; other scenes keep their existing schedule.
       if (records.some((record) => (record.target as HTMLElement).id === 'hero')) updateContrast();
       else onScroll();
     });
-    scenes.forEach((scene) => observer.observe(scene, { attributeFilter: ['data-header-tone', 'data-header-support'] }));
+    scenes.forEach((scene) => observer.observe(scene, { attributeFilter: ['data-header-tone', 'data-header-support', 'data-progress'] }));
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll);
     reducedMotion.addEventListener('change', onScroll);
-    // Pins and late images move the page under a still scroll position while it settles.
+    // Fonts and late images move the page under a still scroll position while it settles.
     const settle = window.setTimeout(onScroll, 600);
     return () => {
       cancelAnimationFrame(frame);
@@ -128,7 +135,8 @@ export function Header() {
       delete header.dataset.toneScene;
       delete header.dataset.surface;
       delete header.dataset.heroSurface;
-      header.style.removeProperty('--hero-header-support');
+      header.style.removeProperty('--header-support');
+      setThemeColor(THEME.paper);
     };
   }, [page]);
 
@@ -167,7 +175,7 @@ export function Header() {
       if (!frame) frame = requestAnimationFrame(update);
     }
     update();
-    // Fonts, images and pins move the page under a still scroll position while it settles.
+    // Fonts and images move the page under a still scroll position while it settles.
     const settle = window.setTimeout(schedule, 600);
     window.addEventListener('scroll', schedule, { passive: true });
     window.addEventListener('resize', schedule);

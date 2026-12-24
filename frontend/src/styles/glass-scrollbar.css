@@ -1,6 +1,6 @@
 /* Mouse users get the glass bar (GlassScrollbar.tsx) instead of the native one; touch screens keep theirs.
    :has() hides the native bar in the same render that mounts the glass one, before the scenes measure,
-   so no page width changes under the pins. The Admin, without the glass bar, keeps the native one. */
+   so no page width changes under them. The Admin, without the glass bar, keeps the native one. */
 .glass-scrollbar { display: none; }
 
 @media (hover: hover) and (pointer: fine) {

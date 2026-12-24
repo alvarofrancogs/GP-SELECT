@@ -8,6 +8,7 @@ import { featuredCopy } from '../i18n/featuredCopy';
 import { useLanguage } from '../i18n/useLanguage';
 import { formatKm, formatPower, formatRegistration, translateValue } from '../lib/vehicleFormat';
 import { listVehicles } from '../services/vehicles';
+import { preloadVehicle } from '../lib/vehiclePreload';
 import type { VehicleSummary } from '../types/vehicle';
 import '../styles/featured-vehicle.css';
 
@@ -52,6 +53,8 @@ export function FeaturedVehicle() {
   }, []);
 
   const name = vehicle ? `${vehicle.make} ${vehicle.model}` : '';
+  // Pointing at the car is asking for it, as in the catalogue.
+  const intent = () => { if (vehicle) void preloadVehicle(vehicle.slug); };
   // Keep animation targets mounted across rotations; missing values hide their whole row.
   const specs = vehicle ? [
     [labels.registration, formatRegistration(vehicle.firstRegistrationYear, vehicle.firstRegistrationMonth, locale)],
@@ -77,7 +80,8 @@ export function FeaturedVehicle() {
         <p className="featured__state" role="status">{statusMessage}</p>
         {state.status === 'error' ? <p className="featured__state" role="alert">{text.error}</p> : null}
         {vehicle ? (
-          <Link className="featured__piece" to={href(`/vehiculos/${encodeURIComponent(vehicle.slug)}`)}>
+          <Link className="featured__piece" to={href(`/vehiculos/${encodeURIComponent(vehicle.slug)}`)}
+            onPointerEnter={intent} onFocus={intent} onTouchStart={intent}>
             <div className="featured__media">
               <div className="featured__image">
                 {photo

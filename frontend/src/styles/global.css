@@ -47,12 +47,6 @@ dialog { overscroll-behavior: contain; }
 .type-numeric { font-variant-numeric: tabular-nums; }
 .skip-link { position: fixed; top: var(--space-4); left: var(--page-gutter); z-index: var(--z-skip); background: var(--color-white); color: var(--color-ink); padding: var(--space-4); transform: translateY(-200%); }
 .skip-link:focus { transform: translateY(0); }
-/* WebKit fixedContainerEdges hit-tests the centre 4px inside each edge, ignoring pointer-events.
-   These guards are TooSmall in both axes, so it never reaches the viewport-sized scene pins.
-   Keep opacity at 1 and a nonzero background alpha: a hidden guard would trigger a second hit-test. */
-.safari-edge-guard { position: fixed; left: 30%; width: 40%; height: 8px; z-index: var(--z-edge-guard); pointer-events: none; background: rgb(0 0 0 / .004); }
-.safari-edge-guard--top { top: 0; }
-.safari-edge-guard--bottom { bottom: 0; }
 /* Safari 26 paints its status bar solid in the colour of a fixed layer at the top edge that is at least 90% as
    wide as the screen (WebKit, LocalFrameView::fixedContainerEdges). Slightly narrower, the header leaves the bar
    see-through; .header-inner spans the full width again, so nothing in it moves. The open menu keeps the solid
@@ -62,9 +56,7 @@ dialog { overscroll-behavior: contain; }
 .site-header[data-surface='dark'] { color: var(--color-white); }
 .site-header[data-tone='light'] { color: var(--color-ink); mix-blend-mode: normal; }
 .site-header[data-tone='dark'] { color: var(--color-white); mix-blend-mode: normal; }
-/* Pure black ink over the plaster; keep the glyph halo as a supplement to the
-   mid-veil backing below, not as the source of its measured contrast. */
-.site-header[data-tone-scene='hero'][data-tone='light'] { color: #000; }
+/* The glyph halo supplements the backing below; it is not the source of its measured contrast. */
 .site-header[data-tone-scene='hero'][data-tone='dark'] { text-shadow: 0 0 1px rgb(9 10 12 / calc(.8 * var(--language-alpha, 1))), 0 0 3px rgb(9 10 12 / calc(.5 * var(--language-alpha, 1))), 0 0 .5em rgb(9 10 12 / calc(.3 * var(--language-alpha, 1))); }
 .site-header[data-tone-scene='hero'][data-tone='dark'] button { text-shadow: inherit; }
 /* Quick return (Header.tsx): the header slides away while reading down and comes back on the way up.
@@ -83,15 +75,15 @@ dialog { overscroll-behavior: contain; }
 .site-header[data-glass='light'] { mix-blend-mode: normal; color: var(--color-ink); }
 .site-header[data-glass='dark'] { mix-blend-mode: normal; color: var(--color-white); }
 .header-inner { position: relative; height: var(--header-height); margin-inline: calc(-1 * var(--header-inset)); padding-inline: var(--page-gutter); display: flex; align-items: center; justify-content: space-between; gap: var(--space-5); }
-/* Explicit garage tones follow the scene's veil; the plaster remains visible behind the header. */
+/* Explicit garage tones follow the scene's lights; the plaster remains visible behind the header. */
 .site-header[data-hero-surface='light']:not(.site-header--menu) { color: #000; mix-blend-mode: normal; }
 .site-header[data-hero-surface='dark']:not(.site-header--menu) { color: #fffcf7; mix-blend-mode: normal; }
-/* Only the mid-veil interval needs a backing. No time-based transition: white ink and
-   backing must switch together, then its opacity follows the actual veil in either direction. */
-.site-header[data-hero-surface='dark']:not(.site-header--menu) .header-inner::before {
-  content: ''; position: absolute; inset: 0 0 -1rem; z-index: -1; pointer-events: none;
-  background: linear-gradient(to bottom, #090a0c 0% 75%, rgb(9 10 12 / 0));
-  opacity: var(--hero-header-support, 0);
+/* Only the middle of the Home's gradients needs a backing (Header.tsx: --header-support). No time-based
+   transition: white ink and backing must switch together, then its opacity follows the scene in either direction. */
+.site-header:not(.site-header--menu, [data-hidden]) .header-inner::before {
+  content: ''; position: absolute; inset: 0 0 -3rem; z-index: -1; pointer-events: none;
+  background: linear-gradient(to bottom, #090a0c 0% 50%, rgb(9 10 12 / 0));
+  opacity: var(--header-support, 0);
 }
 .site-header[data-hero-surface]:not(.site-header--menu) .language-switcher svg { outline: 1px solid currentColor; outline-offset: 1px; }
 .header-nav, .header-actions { display: flex; align-items: center; gap: clamp(1rem, 2.9vw, 3.5rem); }
@@ -195,7 +187,7 @@ dialog { overscroll-behavior: contain; }
   .header-actions { gap: var(--space-3); }
   .header-brand { font-size: 1.25rem; }
 }
-/* Route change: the new page fades in (opacity only, so pins and the scroll are untouched). */
+/* Route change: the new page fades in (opacity only, so the scroll and the sticky frames are untouched). */
 @media (prefers-reduced-motion: no-preference) {
   #main-content { animation: page-in 260ms var(--ease-out) backwards; }
 }

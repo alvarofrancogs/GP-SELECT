@@ -1,10 +1,24 @@
-import { useEffect, useRef, useState } from 'react';
-import type { KeyboardEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { KeyboardEvent, PointerEvent } from 'react';
 import type { VehicleImage } from '../types/vehicle';
 import { useLanguage } from '../i18n/useLanguage';
 import { useGalleryVideo, useHalfVisible } from '../hooks/usePreviewVideo';
+import { isSlowConnection, photoSize, preloadPhoto, useDecodedPhoto } from '../lib/vehiclePreload';
+import { PhotoFrame, VehiclePhoto } from './VehiclePhoto';
 
 const STRIP = '(max-width: 767px)';
+/** Finger or mouse travel beyond this is a swipe or a drag, not a tap on the photo. */
+const TAP = 10;
+
+/** The card-size copy never changes when the detail arrives, so it identifies a photo (and its slide). */
+const smallOf = (image: VehicleImage) => image.smallSrc ?? image.src;
+/** The full-size copy, when there is one beside the card-size one. */
+const fullOf = (image: VehicleImage) => image.smallSrc && image.smallSrc !== image.src ? image.src : undefined;
+
+const idle = () => new Promise<void>((resolve) => {
+  if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(() => resolve(), { timeout: 2000 });
+  else window.setTimeout(resolve, 200);
+});
 
 /** A seek before the metadata is loaded is dropped: wait for it (and ask for it) when it is missing. */
 function whenReady(video: HTMLVideoElement, run: () => void) {
@@ -15,12 +29,14 @@ function whenReady(video: HTMLVideoElement, run: () => void) {
   return () => video.removeEventListener('loadedmetadata', run);
 }
 
-export function VehicleGallery({ images, name, video = null }: { images: VehicleImage[]; name: string; video?: string | null }) {
+export function VehicleGallery({ images, name, video = null, travelling = false }: {
+  images: VehicleImage[]; name: string; video?: string | null; travelling?: boolean;
+}) {
   const { copy } = useLanguage();
   const text = copy.vehicles;
   const [active, setActive] = useState(0);
   const [failed, setFailed] = useState<Set<string>>(new Set());
-  const fail = (src: string) => setFailed((previous) => new Set(previous).add(src));
+  const fail = useCallback((src: string) => setFailed((previous) => previous.has(src) ? previous : new Set(previous).add(src)), []);
   const strip = useRef<HTMLDivElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const dialogVideo = useRef<HTMLVideoElement>(null);
@@ -46,11 +62,66 @@ export function VehicleGallery({ images, name, video = null }: { images: Vehicle
   const cancelPending = () => { pending.current(); pending.current = () => {}; };
   useEffect(() => () => pending.current(), []);
   const handBack = useRef<{ time: number; muted: boolean; playing: boolean } | null>(null);
-  const current = images[active];
-  // Hidden slides are stacked in view, so native lazy loading would fetch every photo at full size.
-  // A slide gets its photo once it is next to the visible one, and keeps it.
+  const current = images[active] ?? images[0];
+  // Every slide has its card-size photo. The full-size one is for the visible slide, then its neighbours (and a
+  // slide keeps it), then the rest one at a time while the browser is idle.
   const around = (index: number) => [index - 1, index, index + 1].map((i) => (i + images.length) % images.length);
   const [reached, setReached] = useState(() => new Set(around(0)));
+  // The detail may bring another set of photos than the list did: stay on the same one, or on the nearest place.
+  const keys = images.map(smallOf).join('\n');
+  const [seenKeys, setSeenKeys] = useState(keys);
+  if (seenKeys !== keys) {
+    const url = seenKeys.split('\n')[active];
+    const same = images.findIndex((image) => smallOf(image) === url);
+    const index = same >= 0 ? same : Math.max(0, Math.min(active, images.length - 1));
+    setSeenKeys(keys);
+    setActive(index);
+    setReached(new Set(around(index)));
+  }
+  const stripKeys = useRef(keys);
+  useLayoutEffect(() => {
+    if (stripKeys.current === seenKeys) return;
+    stripKeys.current = seenKeys;
+    if (window.matchMedia(STRIP).matches && strip.current) strip.current.scrollTo({ left: active * strip.current.clientWidth, behavior: 'instant' });
+  }, [seenKeys, active]);
+  const fulls = images.map((image) => fullOf(image) ?? '').join('\n');
+  // The list of photos whose visible one is already in: until then the neighbours wait.
+  const [openedFor, setOpenedFor] = useState<string | null>(null);
+  useEffect(() => {
+    let stopped = false;
+    const urls = fulls.split('\n');
+    const get = (step: number, priority: 'high' | 'low' | 'auto') => {
+      const url = urls[(active + step + urls.length) % urls.length];
+      return url ? preloadPhoto(url, priority).catch(() => {}) : Promise.resolve();
+    };
+    void (async () => {
+      await get(0, 'high');
+      if (stopped) return;
+      setOpenedFor(fulls);
+      await Promise.all([get(1, 'auto'), get(-1, 'auto')]);
+      if (isSlowConnection()) return;
+      for (let step = 2; step < urls.length - 1; step++) {
+        await idle();
+        if (stopped) return;
+        await get(step, 'low');
+      }
+    })();
+    return () => { stopped = true; };
+  }, [active, fulls]);
+  // The video's poster is the same photo the catalogue showed, then the full-size one.
+  const poster = useDecodedPhoto(images[0] && fullOf(images[0]), 'high').ready ? images[0].src : images[0] && smallOf(images[0]);
+  // A tap on the photo opens it enlarged; a swipe or a drag does not.
+  const press = useRef<{ x: number; y: number } | null>(null);
+  const down = (event: PointerEvent) => { press.current = event.isPrimary ? { x: event.clientX, y: event.clientY } : null; };
+  const enlargeButton = useRef<HTMLButtonElement>(null);
+  // Enlarged, a horizontal swipe pages the photos (touch only, and not while pinch-zoomed or on the video).
+  function swipe(event: PointerEvent) {
+    const from = press.current;
+    press.current = null;
+    if (!from || event.pointerType === 'mouse' || (window.visualViewport?.scale ?? 1) > 1.01) return;
+    const x = event.clientX - from.x;
+    if (images.length > 1 && Math.abs(x) > 40 && Math.abs(x) > 1.5 * Math.abs(event.clientY - from.y)) select(active + (x < 0 ? 1 : -1));
+  }
 
   function show(index: number) {
     cancelPending();
@@ -98,6 +169,7 @@ export function VehicleGallery({ images, name, video = null }: { images: Vehicle
       enlarged.pause();
     }
     setDialogOpen(false);
+    enlargeButton.current?.focus({ preventScroll: true });
   }
   // Runs after useGalleryVideo's own effect, so the dialog's state wins over its autoplay.
   useEffect(() => {
@@ -144,23 +216,34 @@ export function VehicleGallery({ images, name, video = null }: { images: Vehicle
         if (index >= 0 && index < images.length && index !== active) show(index);
       }}>
       {images.map((image, index) => {
-        const ready = reached.has(index);
-        return <figure key={`${image.src}-${index}`} className={`vehicle-gallery__slide${index === active ? ' is-active' : ''}`}>
-          {index === 0 && hasVideo ? <video ref={videoRef} src={video!} poster={image.src} controls muted playsInline loop preload="metadata" onError={() => setFailedVideo(video)}
-            aria-label={`${text.video} · ${name}`} width={image.width ?? 1500} height={image.height ?? 1000} />
-          : failed.has(image.src) ? <div className="vehicle-media-empty type-ui">{text.noImage}</div> : <img src={ready ? image.src : undefined}
-            srcSet={ready && image.smallSrc ? `${image.smallSrc} 800w, ${image.src} 2400w` : undefined}
-            sizes={image.smallSrc ? '(max-width: 767px) 100vw, 66vw' : undefined} onError={() => fail(image.src)}
-            alt={!ready || image.temporary ? '' : image.alt ?? `${name} · ${index + 1}`}
-            style={{ objectFit: image.fit }} data-fit={image.fit}
-            width={image.width ?? 1500} height={image.height ?? 1000} loading={index === 0 ? 'eager' : 'lazy'}
-            fetchPriority={index === 0 ? 'high' : 'auto'} decoding="async" />}
+        const small = smallOf(image);
+        const isVideo = index === 0 && hasVideo;
+        const zoom = !isVideo && !failed.has(small);
+        // Only the cover is on the catalogue card: going back from another photo, the page just crossfades.
+        const shared = travelling && index === active && index === 0;
+        return <figure key={`${small}-${index}`} className={`vehicle-gallery__slide${index === active ? ' is-active' : ''}${zoom ? ' is-zoomable' : ''}`}
+          onPointerDown={zoom ? down : undefined}
+          onClick={zoom ? (event) => {
+            const from = press.current;
+            if (from && Math.hypot(event.clientX - from.x, event.clientY - from.y) > TAP) return;
+            openDialog();
+          } : undefined}>
+          {isVideo ? <PhotoFrame size={photoSize(small)} shared={shared}>
+            <video ref={videoRef} src={video!} poster={poster} controls={!shared} muted playsInline loop preload="metadata" onError={() => setFailedVideo(video)}
+              aria-label={`${text.video} · ${name}`} width={image.width ?? 1500} height={image.height ?? 1000} />
+          </PhotoFrame>
+          : failed.has(small) ? <div className="vehicle-media-empty type-ui">{text.noImage}</div>
+          // Without a card-size copy (admin preview) the photo is the full one: only for the slides around the visitor.
+          : !image.smallSrc && index !== active && !reached.has(index) ? <span className="vehicle-photo" />
+          : <VehiclePhoto small={small} full={fullOf(image)} load={index === active || (reached.has(index) && openedFor === fulls)}
+            priority={index === active ? 'high' : 'low'} shared={shared} onError={() => fail(small)}
+            alt={image.temporary ? '' : image.alt ?? `${name} · ${index + 1}`} />}
         </figure>;
       })}
     </div>
     <div className="vehicle-gallery__caption type-ui">
       <p>{current.temporary ? copy.common.temporaryAsset : name}</p>
-      <button type="button" className="editorial-link" disabled={failed.has(current.src)} onClick={openDialog}>{text.enlarge}<span aria-hidden="true">→</span></button>
+      <button type="button" ref={enlargeButton} className="editorial-link" disabled={failed.has(smallOf(current))} onClick={openDialog}>{text.enlarge}<span aria-hidden="true">→</span></button>
     </div>
     <div className="vehicle-gallery__controls type-ui">
       <button type="button" disabled={images.length < 2} aria-label={text.previous} onClick={() => select(active - 1)}>←</button>
@@ -168,18 +251,20 @@ export function VehicleGallery({ images, name, video = null }: { images: Vehicle
       <button type="button" disabled={images.length < 2} aria-label={text.next} onClick={() => select(active + 1)}>→</button>
     </div>
     {images.length > 1 ? <div className="vehicle-gallery__thumbnails">{images.map((image, index) =>
-      <button type="button" key={`${image.src}-${index}`} data-video={hasVideo && index === 0 ? '' : undefined} aria-current={active === index ? 'true' : undefined}
+      <button type="button" key={`${smallOf(image)}-${index}`} data-video={hasVideo && index === 0 ? '' : undefined} aria-current={active === index ? 'true' : undefined}
         aria-label={hasVideo && index === 0 ? text.video : `${text.image} ${index + 1}`} onClick={() => select(index)}>
-        <img src={image.smallSrc ?? image.src} alt="" style={{ objectFit: image.fit }} width={image.width ?? 150} height={image.height ?? 100} loading="lazy"
+        <img src={smallOf(image)} alt="" width={image.width ?? 150} height={image.height ?? 100} loading="lazy"
           onError={(event) => { event.currentTarget.style.visibility = 'hidden'; }} />
         {hasVideo && index === 0 ? <span className="vehicle-gallery__play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg></span> : null}
       </button>)}</div> : null}
     <dialog className="vehicle-gallery__dialog" ref={dialog} aria-label={`${text.gallery} · ${name}`} onClose={onDialogClose}>
       <div className="vehicle-gallery__dialog-top type-ui"><p>{name}</p><button type="button" className="editorial-link" autoFocus onClick={() => dialog.current?.close()}>{text.close} ×</button></div>
-      {playing && video ? <video ref={dialogVideo} src={video} poster={current.src} controls muted playsInline loop preload="none" aria-label={`${text.video} · ${name}`} />
-      : failed.has(current.src) ? <div className="vehicle-media-empty type-ui">{text.noImage}</div> : <img src={current.src}
-        alt={current.temporary ? copy.common.temporaryAsset : current.alt ?? name} style={{ objectFit: current.fit }}
-        width={current.width ?? 1500} height={current.height ?? 1000} loading="lazy" onError={() => fail(current.src)} />}
+      {playing && video ? <video ref={dialogVideo} className="vehicle-gallery__media" src={video} poster={poster} controls muted playsInline loop preload="none" aria-label={`${text.video} · ${name}`} />
+      : <div className="vehicle-gallery__media" onPointerDown={down} onPointerUp={swipe} onPointerCancel={() => { press.current = null; }}>
+        {!dialogOpen ? null : failed.has(smallOf(current)) ? <div className="vehicle-media-empty type-ui">{text.noImage}</div>
+        : <VehiclePhoto key={smallOf(current)} small={smallOf(current)} full={fullOf(current)} priority="high" onError={() => fail(smallOf(current))}
+          alt={current.temporary ? copy.common.temporaryAsset : current.alt ?? name} />}
+      </div>}
       {current.temporary ? <p className="type-ui">{copy.common.temporaryAsset}</p> : null}
       <div className="vehicle-gallery__controls type-ui"><button type="button" aria-label={text.previous} disabled={images.length < 2} onClick={() => select(active - 1)}>←</button><p className="type-numeric" aria-live="polite">{active + 1} / {images.length}</p><button type="button" aria-label={text.next} disabled={images.length < 2} onClick={() => select(active + 1)}>→</button></div>
     </dialog>

@@ -6,6 +6,7 @@
 }
 
 .featured [hidden] { display: none; }
+.featured :is(h2, h3) { text-wrap: balance; }
 
 .featured__title {
   margin-bottom: var(--space-8);

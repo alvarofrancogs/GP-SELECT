@@ -32,61 +32,77 @@ function HandoffText({ state, name, layout, titleId }: { state: HandoffState; na
 export function CarHandoffScene() {
   const { copy, locale } = useLanguage();
   const text = copy.carHandoff;
-  const { sectionRef, pinRef } = useCarHandoffScene(locale);
+  const { sectionRef, stageRef } = useCarHandoffScene(locale);
   const mediaReady = useDeferredHomeMedia(sectionRef);
   const [stateA, stateB, stateC] = text.states;
 
   return (
     <section id="coches" ref={sectionRef} className="car-handoff" aria-labelledby="car-handoff-title">
-      <div ref={pinRef} className="car-handoff__pin" data-handoff-target="process">
-        <div className="car-handoff__panel" data-handoff-tone="light">
-          <div className="car-handoff__world" data-handoff-world>
-            <AssetSlot asset={sceneAssets.handoffBright} label={copy.common.backgroundAsset} background priority="low" load={mediaReady} />
-            <div className="car-handoff__overcast" data-handoff-overcast>
-              <AssetSlot asset={sceneAssets.handoffOvercast} label={copy.common.backgroundAsset} background priority="low" load={mediaReady} />
+      <div className="car-handoff__frame" data-scene-frame>
+        {/* What lands as the frame sticks: the sky and, above it, the way down into it from Process's dark. */}
+        <div className="car-handoff__camera" data-camera>
+          <div className="car-handoff__dawn" aria-hidden="true">
+            <div className="car-handoff__dawn-plates">
+              <div className="car-handoff__dawn-sky">
+                <AssetSlot asset={sceneAssets.handoffBright} label="" background priority="low" load={mediaReady} />
+              </div>
             </div>
+            <div className="car-handoff__dawn-night" />
+            <div className="car-handoff__dawn-dark" data-dark-surface data-header-support="0.2" />
           </div>
-          {/* The first headline sits under the car, so the car drives over it. */}
-          <HandoffText state={stateA} name="a" layout="split" titleId="car-handoff-title" />
-          {/* One car, two views on the same footprint: the cutaway waits under the photograph,
-              and a soft curtain lifts the photograph off from tail to nose. */}
-          <div className="car-handoff__car" data-car>
-            <div className="car-handoff__layer">
-              <AssetSlot asset={sceneAssets.carCutaway} responsiveScale={1.3} label={text.carCutaway} priority="low" load={mediaReady} />
+          <div ref={stageRef} className="car-handoff__stage">
+            <div className="car-handoff__panel" data-handoff-tone="light">
+              <div className="car-handoff__world" data-handoff-world>
+                <AssetSlot asset={sceneAssets.handoffBright} label={copy.common.backgroundAsset} background priority="low" load={mediaReady} />
+                <div className="car-handoff__overcast" data-handoff-overcast>
+                  <AssetSlot asset={sceneAssets.handoffOvercast} label={copy.common.backgroundAsset} background priority="low" load={mediaReady} />
+                  {/* The same sky mirrored below itself: what the camera uncovers as it takes off at the end. */}
+                  <div className="car-handoff__onward" data-handoff-onward aria-hidden="true">
+                    <div><AssetSlot asset={sceneAssets.handoffOvercast} label="" background priority="low" load={mediaReady} /></div>
+                  </div>
+                </div>
+              </div>
+              {/* The first headline sits under the car, so the car drives over it. */}
+              <HandoffText state={stateA} name="a" layout="split" titleId="car-handoff-title" />
+              {/* One car, two views on the same footprint: the cutaway waits under the photograph,
+                  and a soft curtain lifts the photograph off from tail to nose. */}
+              <div className="car-handoff__car" data-car>
+                <div className="car-handoff__layer">
+                  <AssetSlot asset={sceneAssets.carCutaway} responsiveScale={1.3} label={text.carCutaway} priority="low" load={mediaReady} />
+                </div>
+                <div className="car-handoff__layer car-handoff__photo" data-car-photo>
+                  <AssetSlot asset={sceneAssets.carA} responsiveScale={1.3} label={text.carA} priority="low" load={mediaReady} />
+                </div>
+              </div>
             </div>
-            <div className="car-handoff__layer car-handoff__photo" data-car-photo>
-              <AssetSlot asset={sceneAssets.carA} responsiveScale={1.3} label={text.carA} priority="low" load={mediaReady} />
+            <div className="car-handoff__panel" data-handoff-tone="light">
+              <div className="car-handoff__world car-handoff__world--static" aria-hidden="true">
+                <AssetSlot asset={sceneAssets.handoffBright} label="" background priority="low" load={mediaReady} />
+              </div>
+              <div className="car-handoff__car car-handoff__car--static" aria-hidden="true">
+                <div className="car-handoff__layer">
+                  <AssetSlot asset={sceneAssets.carA} responsiveScale={1.3} label="" priority="low" load={mediaReady} />
+                </div>
+              </div>
+              <HandoffText state={stateB} name="b" layout="left" />
             </div>
+            <div className="car-handoff__panel car-handoff__panel--overcast" data-handoff-tone="dark">
+              <div className="car-handoff__world car-handoff__world--static" aria-hidden="true">
+                <AssetSlot asset={sceneAssets.handoffOvercast} label={copy.common.backgroundAsset} background priority="low" load={mediaReady} />
+              </div>
+              <div className="car-handoff__car car-handoff__car--static" aria-hidden="true">
+                <div className="car-handoff__layer">
+                  <AssetSlot asset={sceneAssets.carCutaway} responsiveScale={1.3} label="" priority="low" load={mediaReady} />
+                </div>
+              </div>
+              <div className="car-handoff__contrast" data-handoff-contrast aria-hidden="true" />
+              <p className="car-handoff__interlude" data-text="interlude"><span data-line>{text.interlude}</span></p>
+              <HandoffText state={stateC} name="c" layout="right" />
+            </div>
+            {/* One light over world and cars, so the weather changes the car too. */}
+            <div className="car-handoff__grade" data-handoff-grade aria-hidden="true" />
           </div>
         </div>
-        <div className="car-handoff__panel" data-handoff-tone="light">
-          <div className="car-handoff__world car-handoff__world--static" aria-hidden="true">
-            <AssetSlot asset={sceneAssets.handoffBright} label="" background priority="low" load={mediaReady} />
-          </div>
-          <div className="car-handoff__car car-handoff__car--static" aria-hidden="true">
-            <div className="car-handoff__layer">
-              <AssetSlot asset={sceneAssets.carA} responsiveScale={1.3} label="" priority="low" load={mediaReady} />
-            </div>
-          </div>
-          <HandoffText state={stateB} name="b" layout="left" />
-        </div>
-        <div className="car-handoff__panel car-handoff__panel--overcast" data-handoff-tone="dark">
-          <div className="car-handoff__world car-handoff__world--static" aria-hidden="true">
-            <AssetSlot asset={sceneAssets.handoffOvercast} label={copy.common.backgroundAsset} background priority="low" load={mediaReady} />
-          </div>
-          <div className="car-handoff__car car-handoff__car--static" aria-hidden="true">
-            <div className="car-handoff__layer">
-              <AssetSlot asset={sceneAssets.carCutaway} responsiveScale={1.3} label="" priority="low" load={mediaReady} />
-            </div>
-          </div>
-          <div className="car-handoff__contrast" data-handoff-contrast aria-hidden="true" />
-          <p className="car-handoff__interlude" data-text="interlude"><span data-line>{text.interlude}</span></p>
-          <HandoffText state={stateC} name="c" layout="right" />
-        </div>
-        {/* One light over world and cars, so the weather changes the car too. */}
-        <div className="car-handoff__grade" data-handoff-grade aria-hidden="true" />
-        {/* Process's dark, lifted off this frame like a curtain when Process hands over (useGsapScene.ts). */}
-        <div className="car-handoff__veil" data-handoff-veil aria-hidden="true" />
       </div>
     </section>
   );

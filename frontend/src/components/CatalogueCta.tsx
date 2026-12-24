@@ -10,16 +10,21 @@ const MAGNET_REACH = 72; // px around the button where it starts to notice the c
 const MAGNET_PULL = 0.05; // fraction of the cursor offset the button follows
 const MAGNET_MAX = 6; // px
 
-// Surfaces light enough for ink type, and the dark bands inside them.
-const LIGHT_SURFACES = '#servicios, #seleccion, .interior-page, .planned-page, .car-handoff__pin';
-// The veil is Process's dark lifting off the car scene: dark until it has passed the pill.
-const DARK_SURFACES = '.interior-band, [data-handoff-veil]';
-// Content the pill would cover: it steps aside over the footer and, on phones, over the featured car's details.
+// Surfaces light enough for ink type, and the dark stretches inside them.
+const LIGHT_SURFACES = '#servicios, #seleccion, .interior-page, .planned-page, .car-handoff';
+const DARK_SURFACES = '.interior-band, [data-dark-surface]';
+// Content the pill would cover: it steps aside over the footer and, on phones, over Services and the featured
+// car's details.
 const AWAY = '.site-footer';
 const AWAY_STACKED = '.site-footer, #seleccion';
-// On the Home it waits for the last step of Process («Entregamos» takes over at about half its pin):
-// away over the hero's car and through the first three steps.
-const PROCESS_DELIVERY = 0.52;
+// Services' headline and list need the screen too (phones): there it leaves once the section holds this share of
+// it, not as soon as the section's top edge reaches the pill.
+const SERVICES_SHARE = 0.15;
+// On the Home it waits for the last step of Process («Entregamos» takes over two thirds into the hold,
+// 3 of its 4.5 steps): away over the hero and through the first three steps.
+const PROCESS_DELIVERY = 0.65;
+// The sky's first lettering rises (and on wide screens drops out) through the pill's place: it would cover it.
+const SKY_LETTERING = '.car-handoff[data-motion="scroll"] [data-text="a"] :is([data-word], .hero-description)';
 
 /** The one global conversion: a small editorial glass button, fixed at the bottom centre of the public site. */
 export function CatalogueCta({ onNavigate }: { onNavigate: (link: HTMLAnchorElement) => void }) {
@@ -86,29 +91,48 @@ export function CatalogueCta({ onNavigate }: { onNavigate: (link: HTMLAnchorElem
     let light: HTMLElement[] = [];
     let dark: HTMLElement[] = [];
     let away: HTMLElement[] = [];
+    let services: HTMLElement | null = null;
     let hero: HTMLElement[] = [];
+    let garage: HTMLElement[] = [];
     let process: HTMLElement[] = [];
+    let lettering: HTMLElement[] = [];
     let offset = 0;
+    let size = { width: 0, height: 0 };
     const collect = () => {
       light = Array.from(document.querySelectorAll<HTMLElement>(LIGHT_SURFACES));
       dark = Array.from(document.querySelectorAll<HTMLElement>(DARK_SURFACES));
-      away = Array.from(document.querySelectorAll<HTMLElement>(window.matchMedia('(max-width: 1023px)').matches ? AWAY_STACKED : AWAY));
-      hero = Array.from(document.querySelectorAll<HTMLElement>('.hero-scene .scroll-scene__pin'));
+      const stacked = window.matchMedia('(max-width: 1023px)').matches;
+      away = Array.from(document.querySelectorAll<HTMLElement>(stacked ? AWAY_STACKED : AWAY));
+      services = stacked ? document.getElementById('servicios') : null;
+      hero = Array.from(document.querySelectorAll<HTMLElement>('.hero-scene'));
+      garage = Array.from(document.querySelectorAll<HTMLElement>('.hero-stage'));
       process = Array.from(document.querySelectorAll<HTMLElement>('.process-scene'));
+      lettering = Array.from(document.querySelectorAll<HTMLElement>(SKY_LETTERING));
+      size = { width: link.offsetWidth, height: link.offsetHeight };
       offset = link.offsetHeight / 2 + parseFloat(getComputedStyle(link).bottom);
     };
     const covers = (elements: HTMLElement[], y: number) => elements.some((el) => {
       const box = el.getBoundingClientRect();
       return box.top <= y && box.bottom >= y && Number(getComputedStyle(el).opacity) > 0.5;
     });
+    // Against the pill's resting place: stepping aside moves it, and must not bring it straight back.
+    const under = (elements: HTMLElement[], y: number) => elements.some((el) => {
+      const box = el.getBoundingClientRect();
+      return box.top < y + size.height / 2 && box.bottom > y - size.height / 2
+        && box.left < (window.innerWidth + size.width) / 2 && box.right > (window.innerWidth - size.width) / 2;
+    });
     const measure = () => {
       const y = window.innerHeight - offset;
-      const overHero = covers(hero, y) && !covers(process, y);
-      const isLight = overHero || (covers(light, y) && !covers(dark, y));
-      if (overHero) link.dataset.heroSurface = ''; else delete link.dataset.heroSurface;
+      // Process starts over the dark foot of the hero.
+      const inProcess = covers(process, y);
+      const overGarage = covers(garage, y) && !inProcess;
+      const isLight = overGarage || (covers(light, y) && !covers(dark, y));
+      if (overGarage) link.dataset.heroSurface = ''; else delete link.dataset.heroSurface;
       if (isLight) link.dataset.tone = 'light'; else delete link.dataset.tone;
-      const beforeDelivery = covers(process, y) && process.some((el) => Number(el.dataset.progress ?? 0) < PROCESS_DELIVERY);
-      if (covers(away, y) || overHero || beforeDelivery) link.dataset.away = ''; else delete link.dataset.away;
+      const beforeDelivery = inProcess && process.some((el) => Number(el.dataset.progress ?? 0) < PROCESS_DELIVERY);
+      const list = services?.getBoundingClientRect();
+      const inServices = list !== undefined && list.top <= window.innerHeight * (1 - SERVICES_SHARE) && list.bottom >= y;
+      if (inServices || covers(away, y) || (covers(hero, y) && !inProcess) || beforeDelivery || under(lettering, y)) link.dataset.away = ''; else delete link.dataset.away;
     };
     const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(measure); };
     const resize = () => { collect(); schedule(); };
@@ -116,10 +140,13 @@ export function CatalogueCta({ onNavigate }: { onNavigate: (link: HTMLAnchorElem
     schedule();
     window.addEventListener('scroll', schedule, { passive: true });
     window.addEventListener('resize', resize);
-    // Process publishes its progress after the scroll event: measure again when it does.
-    const progress = new MutationObserver(schedule);
-    document.querySelectorAll('.process-scene').forEach((el) => progress.observe(el, { attributeFilter: ['data-progress'] }));
-    // Pinned scenes change under a still scroll position when assets and fonts settle.
+    // Process and the sky publish their progress after the scroll event: measure again when they do. A change of
+    // layout (reduced motion, a short screen) also changes which lettering there is to step aside from.
+    const progress = new MutationObserver((records) => {
+      if (records.some((record) => record.attributeName === 'data-motion')) resize(); else schedule();
+    });
+    document.querySelectorAll('.process-scene, .car-handoff').forEach((el) => progress.observe(el, { attributeFilter: ['data-progress', 'data-motion'] }));
+    // Scenes change under a still scroll position when assets and fonts settle.
     const settle = window.setTimeout(resize, 600);
     return () => {
       cancelAnimationFrame(frame);

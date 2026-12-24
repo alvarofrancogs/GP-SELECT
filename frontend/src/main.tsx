@@ -14,7 +14,8 @@ const router = createBrowserRouter([{
   // Wait for the destination's JS and CSS before committing navigation. The current page stays in place;
   // on a direct visit the hidden server content remains until the complete layout can mount.
   loader: async ({ request }) => { await preloadPublicPage(new URL(request.url).pathname); return null; },
-  hydrateFallbackElement: null,
+  // Nothing to show while the first loader runs; an empty element (null is read as missing) keeps React Router quiet.
+  hydrateFallbackElement: <></>,
 }]);
 
 ReactDOM.createRoot(document.getElementById('root')!).render(

@@ -52,8 +52,13 @@ const field = (label: string) => screen.getByLabelText(new RegExp(`^${label}`)) 
 describe('Citas page', () => {
   it('flags every missing field on submit and focuses the first one', async () => {
     renderPage();
+    // jsdom has no scrollIntoView: the whole field, label included, is brought into view (iOS does not do it on focus()).
+    const reveal = vi.fn();
+    HTMLElement.prototype.scrollIntoView = reveal;
     fireEvent.click(screen.getByRole('button', { name: text.submit }));
     await waitFor(() => expect(document.activeElement).toBe(field(text.fields.date)));
+    expect(reveal.mock.contexts.at(-1)).toBe(field(text.fields.date).closest('.contact-field'));
+    delete (HTMLElement.prototype as { scrollIntoView?: unknown }).scrollIntoView;
     for (const [label, error] of [[text.fields.date, text.errors.date], [text.fields.time, text.errors.time],
       [text.fields.name, text.errors.name], [text.fields.phone, text.errors.phone]]) {
       expect(field(label).getAttribute('aria-invalid')).toBe('true');

@@ -76,6 +76,17 @@ describe('back from a vehicle page to the catalogue', () => {
     }, { timeout: 5000 });
   }, 20000);
 
+  it('comes back with the filter panel as it was left', async () => {
+    renderCatalogue();
+    await screen.findAllByRole('link', { name: /BMW/ }, { timeout: 5000 });
+    const toggle = () => document.querySelector<HTMLButtonElement>('.vehicle-filters [aria-expanded]')!;
+    fireEvent.click(toggle());
+    fireEvent.click(document.querySelectorAll<HTMLAnchorElement>('.vehicle-card')[2]);
+    fireEvent.click(await screen.findByRole('button', { name: 'atrás' }, { timeout: 5000 }));
+    await screen.findAllByRole('link', { name: /BMW/ }, { timeout: 5000 });
+    expect(toggle().getAttribute('aria-expanded')).toBe('true');
+  }, 20000);
+
   it('starts at the top when the catalogue is opened again from the menu', async () => {
     const router = renderCatalogue();
     await screen.findAllByRole('link', { name: /BMW/ });

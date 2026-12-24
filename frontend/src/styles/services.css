@@ -26,6 +26,7 @@
   border-top: var(--border-width) solid var(--color-line);
 }
 
+.services-section :is(h2, h3) { text-wrap: balance; }
 .services-content { min-width: 0; }
 .services-title { display: flex; flex-direction: column; font: var(--type-title-weight) var(--text-services-title)/var(--type-section-leading) var(--font-family); font-stretch: var(--type-section-width); letter-spacing: var(--type-section-tracking); }
 .services-title > span { white-space: nowrap; }

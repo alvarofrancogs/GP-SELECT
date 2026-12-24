@@ -250,3 +250,52 @@ describe('requests shared by readers that ask at once', () => {
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('details kept for a while', () => {
+  const car = { slug: 'bmw-m4', make: 'BMW', model: 'M4', year: 2023, status: 'Available', images: ['/detail'], cardImages: ['/card'],
+    equipment: [], customSpecifications: [] };
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+  it('asks again after a few seconds, with the old one at hand and marked stale after a minute', async () => {
+    vi.useFakeTimers();
+    const fetch = vi.fn(async () => ({ ok: true, status: 200, json: async () => car }));
+    vi.stubGlobal('fetch', fetch);
+    const { cachedVehicle, getVehicle, isStale } = await import('./vehicles');
+    await getVehicle('bmw-m4');
+    await getVehicle('bmw-m4');
+    expect(fetch).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(6_000);
+    await getVehicle('bmw-m4');
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(isStale('bmw-m4')).toBe(false);
+    vi.advanceTimersByTime(61_000);
+    expect(cachedVehicle('bmw-m4')).toMatchObject({ slug: 'bmw-m4' });
+    expect(isStale('bmw-m4')).toBe(true);
+  });
+
+  it('never shows a price or state older than the list\'s', async () => {
+    vi.useFakeTimers();
+    let priceEur = 90000;
+    let status = 'Available';
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => ({ ok: true, status: 200,
+      json: async () => url.endsWith('/bmw-m4') ? { ...car, priceEur, status } : [{ ...car, priceEur, status, images: ['/card'] }] })));
+    const { cachedVehicle, getVehicle, listVehicles } = await import('./vehicles');
+    await getVehicle('bmw-m4');
+    vi.advanceTimersByTime(1_000);
+    priceEur = 85000;
+    status = 'Sold';
+    await listVehicles();
+    expect(cachedVehicle('bmw-m4')).toMatchObject({ priceEur: 85000, availability: 'sold', images: [{ src: '/detail' }] });
+    // Read before the list: asked for again, however young.
+    await expect(getVehicle('bmw-m4')).resolves.toMatchObject({ priceEur: 85000 });
+  });
+
+  it('describes a listed car with its card photos, for the page to show meanwhile', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, json: async () => [{ ...car, images: ['/card'] }] })));
+    const { listedVehicle, listVehicles } = await import('./vehicles');
+    expect(listedVehicle('bmw-m4')).toBeNull();
+    await listVehicles();
+    expect(listedVehicle('bmw-m4')).toMatchObject({ model: 'M4', description: null, images: [{ src: '/card', smallSrc: '/card' }] });
+    expect(listedVehicle('another')).toBeNull();
+  });
+});

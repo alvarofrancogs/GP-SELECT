@@ -98,12 +98,10 @@
   --color-placeholder: #e7e9e6;
   /* Stops from transparent to --color-dark along a smoothstep curve, for soft dark edges with no visible start
      or end line (a linear ramp showed both). Use as linear-gradient(<direction>, var(--fade-to-dark)). */
-  --fade-to-dark: transparent,
-    color-mix(in srgb, var(--color-dark) 3%, transparent) 10%, color-mix(in srgb, var(--color-dark) 10%, transparent) 20%,
-    color-mix(in srgb, var(--color-dark) 22%, transparent) 30%, color-mix(in srgb, var(--color-dark) 35%, transparent) 40%,
-    color-mix(in srgb, var(--color-dark) 50%, transparent) 50%, color-mix(in srgb, var(--color-dark) 65%, transparent) 60%,
-    color-mix(in srgb, var(--color-dark) 78%, transparent) 70%, color-mix(in srgb, var(--color-dark) 90%, transparent) 80%,
-    color-mix(in srgb, var(--color-dark) 97%, transparent) 90%, var(--color-dark);
+  /* Written as --color-dark with alpha: color-mix() would drop the whole gradient before Safari 16.2. */
+  --fade-to-dark: rgb(9 10 12 / 0),
+    rgb(9 10 12 / .03) 10%, rgb(9 10 12 / .1) 20%, rgb(9 10 12 / .22) 30%, rgb(9 10 12 / .35) 40%, rgb(9 10 12 / .5) 50%,
+    rgb(9 10 12 / .65) 60%, rgb(9 10 12 / .78) 70%, rgb(9 10 12 / .9) 80%, rgb(9 10 12 / .97) 90%, var(--color-dark);
   --border-width: 1px;
   --radius-pill: 999px;
   --radius-small: 2px;
@@ -118,13 +116,16 @@
   --z-ui: 5;
   --z-cta: 12;
   --z-handoff: 8;
-  --z-edge-guard: 18;
   --z-header: 20;
   --z-scrollbar: 25;
   --z-consent: 28;
   --z-skip: 30;
   --z-preloader: 40;
 }
+
+/* One hundredth of the large viewport (a phone's toolbar hidden), the unit of the Home's scenes. */
+:root { --lvh: 1vh; }
+@supports (height: 1lvh) { :root { --lvh: 1lvh; } }
 
 @media (max-width: 1199px) {
   :root { --page-gutter: max(4.5vw, var(--safe-inline)); --text-nav: .875rem; }

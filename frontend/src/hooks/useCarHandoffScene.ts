@@ -6,11 +6,18 @@ import { TOUCH_MOTION, blur } from '../lib/touchMotion';
 
 gsap.registerPlugin(ScrollTrigger);
 
-// Process has handed over the frame by this scroll (viewports into the scene): fixed by the CSS overlap.
-const HANDOVER = 0.75;
-// Everything after the handover runs on 15 % less scroll since 17-10-2026 (it took too much scrolling), and on
+// The frame sticks at this position of the choreography, in viewports of scroll; before it the sky is still
+// arriving under the dawn.
+const STICK = 0.75;
+// The sky lands: it arrives this much lower (viewports) and keeps coming for twice that scroll, slowing to
+// rest with power1.out, which starts at the scroll's own speed: no hard stop as the frame sticks.
+const LANDING = { desktop: 0.15, mobile: 0.1 };
+// Everything after the frame sticks runs on 15 % less scroll since 17-10-2026 (it took too much scrolling), and on
 // phones on less again after the user tried it on an iPhone the same day.
 const PACE = { desktop: 0.85, mobile: 0.55 };
+// The header turns white a little before the lettering does, and while the sky is still a mid grey, where
+// neither ink reads well, it has a dark backing that fades as the weather closes in (choreography positions).
+const HEADER_INK = { lead: 0.12, support: 0.24, fade: 0.5 };
 // Gap between the headlines, as a multiple of the car width, plus a margin per side.
 const GAP_FACTOR = 1.3;
 const GAP_MARGIN = 24;
@@ -29,13 +36,13 @@ const CURTAIN_FROM = 240;
     accelerating ease, parks, and a soft curtain turns the photograph into the plan. `at` places a position of
     the original choreography on the shorter scroll. */
 function timing(pace: number) {
-  const at = (t: number) => (t <= HANDOVER ? t : HANDOVER + (t - HANDOVER) * pace);
+  const at = (t: number) => (t <= STICK ? t : STICK + (t - STICK) * pace);
   return {
     at,
     pace,
-    // Pin length; afterwards the scene leaves with the page.
+    // Up to here the frame stays stuck (the hold in car-handoff.css is this minus STICK); afterwards the
+    // scene leaves with the page.
     distance: at(4.9),
-    shown: 0.68, // Process has handed over the frame
     rise: 0.7,
     shrink: [0.7, at(3.1)],
     curtain: [at(3.1), at(4.15)],
@@ -47,6 +54,10 @@ function timing(pace: number) {
 }
 
 const STACKED = '(max-width: 1023px)';
+const STILL = '(prefers-reduced-motion: reduce), (max-height: 599px)';
+// Stacked, the car's box is what the lettering and the catalogue pill leave of the screen (car-handoff.css): on
+// short screens that is a sliver, a couple of pixels at worst. Below this the scene takes its still layout.
+const MIN_CAR_HEIGHT = 120;
 // A finger's own momentum already smooths the scroll: with the full lag, the car kept drifting after it.
 const TOUCH_LAG = 0.5;
 
@@ -89,9 +100,21 @@ function fitHeadlines(section: HTMLElement) {
   section.style.setProperty('--handoff-side', stacked || isStatic ? 'none' : `${Math.floor(side)}px`);
 }
 
+/** Whether the room CSS computes for the stacked car is too small to show it. Measured as the scrolling layout,
+    whichever layout is on. */
+function cramped(section: HTMLElement, stage: HTMLElement) {
+  if (!window.matchMedia(STACKED).matches) return false;
+  const car = section.querySelector<HTMLElement>('[data-car]');
+  const motion = section.dataset.motion;
+  section.dataset.motion = 'scroll';
+  const result = car !== null && stage.offsetHeight > 0 && car.offsetHeight < MIN_CAR_HEIGHT;
+  section.dataset.motion = motion;
+  return result;
+}
+
 export function useCarHandoffScene(locale: string) {
   const sectionRef = useRef<HTMLElement>(null);
-  const pinRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
 
   // New copy is fitted in the same commit, before the language crossfade takes its snapshot:
   // waiting for the next refresh left the new words at the old ones' size and then made them jump.
@@ -101,8 +124,11 @@ export function useCarHandoffScene(locale: string) {
 
   useLayoutEffect(() => {
     const section = sectionRef.current;
-    const pin = pinRef.current;
-    if (!section || !pin) return;
+    const stage = stageRef.current;
+    if (!section || !stage) return;
+    // The section's height (CSS: dawn, frame and hold) must be in place before the timelines are built.
+    let tight = cramped(section, stage);
+    section.dataset.motion = tight || window.matchMedia(STILL).matches ? 'static' : 'scroll';
 
     const fit = () => fitHeadlines(section);
     ScrollTrigger.addEventListener('refreshInit', fit);
@@ -110,9 +136,9 @@ export function useCarHandoffScene(locale: string) {
 
     // The scene is several screens below the first view, so on the first visit its timelines are built right
     // after the first paint: that takes their cost out of the page's start-up (the preloader still covers the
-    // page then). Its markup is already there, so Process finds this frame for its handoff.
-    const media = gsap.matchMedia();
-    const build = () => media.add({
+    // page then). The section already has its final height.
+    let media: gsap.MatchMedia | null = null;
+    const build = () => (media = gsap.matchMedia()).add({
       // Re-run when the layout switches between stacked and side by side. One of the two always matches,
       // so the callback runs on every screen (GSAP skips it when no condition matches: a short phone in
       // landscape was left with every state of the scene shown at once in the same box).
@@ -123,9 +149,11 @@ export function useCarHandoffScene(locale: string) {
       touch: TOUCH_MOTION,
     }, (context) => {
       const { desktop, reduced, enoughHeight, touch } = context.conditions!;
-      section.dataset.motion = reduced || !enoughHeight ? 'static' : 'scroll';
+      tight = cramped(section, stage);
+      const still = reduced || !enoughHeight || tight;
+      section.dataset.motion = still ? 'static' : 'scroll';
       fit();
-      if (reduced || !enoughHeight) {
+      if (still) {
         // Each still frame publishes its tone at the middle of the header, including after refresh.
         const panels = Array.from(section.querySelectorAll<HTMLElement>('.car-handoff__panel'));
         const headerLine = () => (document.querySelector('.site-header')?.clientHeight ?? 0) / 2;
@@ -154,52 +182,76 @@ export function useCarHandoffScene(locale: string) {
       const car = select('[data-car]')[0] as HTMLElement;
       const photo = select('[data-car-photo]')[0] as HTMLElement;
       const lines = (state: string) => select(`[data-text="${state}"] [data-line]`);
-      const vh = () => pin.clientHeight;
-      // Half the header: the point where Services starts covering it.
-      let headerHalf = 0;
-      const measureHeader = () => { headerHalf = (document.querySelector('.site-header')?.clientHeight ?? 0) / 2; };
-      ScrollTrigger.addEventListener('refreshInit', measureHeader);
-      measureHeader();
+      // The stage's own height and the scroll above the sticky frame inside the section (the dawn: CSS padding).
+      let height = 0;
+      let above = 0;
+      const measure = () => {
+        height = stage.offsetHeight;
+        above = parseFloat(getComputedStyle(section).paddingTop);
+      };
+      measure();
+      const vh = () => height;
+      const dawn = () => above;
       const carFrom = desktop ? CAR_FROM.sideBySide : CAR_FROM.stacked;
+      const landing = desktop ? LANDING.desktop : LANDING.mobile;
       const AT = timing(desktop ? PACE.desktop : PACE.mobile);
       const { at, pace } = AT;
       // The nose starts just below the frame, with the car at its start scale around its centre.
       const startY = () => vh() - car.offsetTop
         - (car.offsetHeight * (1 - carFrom)) / 2 - car.offsetHeight * carFrom * NOSE_INSET;
 
+      // Position STICK of the timelines falls where the frame sticks.
       const trigger = {
         trigger: section,
-        start: 'top top',
-        end: () => `+=${vh() * AT.distance}`,
+        start: () => `top+=${dawn() - STICK * vh()} top`,
+        end: () => `+=${AT.distance * vh()}`,
         invalidateOnRefresh: true,
       };
+
+      // The camera, over the hold: no scrub lag, it has to meet the scroll at the scroll's own speed. It lands as
+      // the frame sticks and takes off before it lets go (power1.in across twice the distance), as on the rest of
+      // the Home, so the sky never goes from still to moving at once.
+      const hold = AT.distance - STICK;
+      const world = select('[data-handoff-world]')[0] as HTMLElement;
+      const onward = select('[data-handoff-onward]')[0] as HTMLElement;
+      // As far as the sky is painted below itself (car-handoff.css).
+      const rise = () => onward.offsetTop + onward.offsetHeight - world.offsetHeight;
+      const takeOff = 2 * rise() / vh();
+      const camera = gsap.timeline({
+        defaults: { ease: 'none' },
+        scrollTrigger: {
+          trigger: section,
+          start: () => `top+=${dawn()} top`,
+          end: () => `+=${hold * vh()}`,
+          scrub: true,
+          invalidateOnRefresh: true,
+        },
+      });
+      camera.to({}, { duration: hold }, 0);
+      camera.fromTo(select('[data-camera]'), { y: () => landing * vh() },
+        { y: 0, duration: landing * 2, ease: 'power1.out' }, 0);
+      camera.fromTo(select('[data-camera]'), { y: 0 },
+        { y: () => -rise(), duration: takeOff, ease: 'power1.in', immediateRender: false }, hold - takeOff);
 
       // Scene timeline, in viewport heights: weather, light, lettering and CTA.
       const scene = gsap.timeline({
         defaults: { ease: 'none' },
-        scrollTrigger: {
-          ...trigger,
-          id: 'scene-car-handoff',
-          pin,
-          pinSpacing: true,
-          // On touch, anticipation snaps the visible final frame back to the top when scrolling up.
-          // Going down, Process keeps this pin invisible until after its start.
-          anticipatePin: touch ? 0 : 1,
-          // While fixed, the scene's layers may reach below the pin (car-handoff.css, phone toolbars).
-          toggleClass: { targets: pin, className: 'is-pinned' },
-          scrub: 0.5 * (touch ? TOUCH_LAG : 1),
-          onUpdate: ({ progress }) => { section.dataset.progress = progress.toFixed(4); },
-        },
+        scrollTrigger: { ...trigger, id: 'scene-car-handoff', scrub: 0.5 * (touch ? TOUCH_LAG : 1) },
       });
       scene.to({}, { duration: AT.distance }, 0);
 
-      const enter = (targets: gsap.TweenTarget, position: number) => scene.fromTo(targets,
-        { opacity: 0, yPercent: 30, ...blur(touch, 10) },
-        { opacity: 1, yPercent: 0, ...blur(touch, 0), duration: 0.27 * pace, stagger: 0.054 * pace, ease: 'power3.out' }, position);
+      // Hidden is also the lettering's state outside the timeline: a refresh reverts the timeline and renders
+      // only the first line of a staggered entrance again, which left the others on screen from the start.
+      const enter = (targets: gsap.TweenTarget, position: number) => {
+        const hidden = { opacity: 0, yPercent: 30, ...blur(touch, 10) };
+        gsap.set(targets, hidden);
+        scene.fromTo(targets, hidden,
+          { opacity: 1, yPercent: 0, ...blur(touch, 0), duration: 0.27 * pace, stagger: 0.054 * pace, ease: 'power3.out' }, position);
+      };
       const leave = (targets: gsap.TweenTarget, position: number) => scene.to(targets,
         { opacity: 0, yPercent: -20, ...blur(touch, 8), duration: 0.18 * pace, stagger: 0.036 * pace }, position);
 
-      enter(lines('a'), 0.55);
+      // The first headline simply arrives with the sky, already there.
       // Once the car has parked, the first headline drops out of the frame behind it, a little
       // faster than the scroll, as if the car flew on and left it behind (Jesko's «Fly in / Luxury»).
       // Stacked above the car, it leaves through the top instead, as Jesko's mobile layout does,
@@ -232,7 +284,9 @@ export function useCarHandoffScene(locale: string) {
       });
       cars.to({}, { duration: AT.distance }, 0);
       // It rises at the speed of the scroll until it reaches its box, as if the page carried it…
-      cars.fromTo(car, { y: startY }, { y: 0, duration: () => startY() / vh() }, AT.rise);
+      // GSAP reads a duration once: each refresh sets it again, or a resized screen kept the old speed.
+      const climb = gsap.fromTo(car, { y: startY }, { y: 0, ease: 'none', duration: startY() / vh() });
+      cars.add(climb, AT.rise);
       // …while it shrinks slowly, then faster, as it flies away from the camera.
       const [shrinkFrom, shrinkTo] = AT.shrink;
       cars.fromTo(car, { scale: carFrom }, { scale: 1, duration: shrinkTo - shrinkFrom, ease: 'power3.in' }, shrinkFrom);
@@ -247,35 +301,49 @@ export function useCarHandoffScene(locale: string) {
         ease: 'power1.inOut',
       }, curtainFrom);
 
-      // Header tone over the whole section, including the stretch where it leaves with the page.
-      ScrollTrigger.create({
-        trigger: section,
-        start: 'top top',
-        end: 'bottom top',
-        invalidateOnRefresh: true,
-        onUpdate: ({ start, end, scroll }) => {
-          const scrolled = (scroll() - start) / vh();
-          const covered = end - scroll() <= headerHalf;
-          const tone = scrolled < AT.shown || covered ? '' : scrolled < AT.ink ? 'light' : 'dark';
-          if (section.dataset.headerTone !== tone) section.dataset.headerTone = tone;
-        },
-        onToggle: ({ isActive }) => { if (!isActive) section.dataset.headerTone = ''; },
-      });
+      // Header ink, its backing and the progress others watch come from the timeline that paints the sky, not from
+      // the scroll: they change with it, also while its scrub is still catching up after the scroll has stopped.
+      const publish = () => {
+        const position = scene.time();
+        const tone = position < AT.ink - HEADER_INK.lead * pace ? 'light' : 'dark';
+        const left = gsap.utils.clamp(0, 1, (AT.ink + HEADER_INK.fade * pace - position) / ((HEADER_INK.fade + HEADER_INK.lead) * pace));
+        const support = (tone === 'dark' ? HEADER_INK.support * left : 0).toFixed(2);
+        const progress = scene.progress().toFixed(4);
+        if (section.dataset.headerSupport !== support) section.dataset.headerSupport = support;
+        if (section.dataset.headerTone !== tone) section.dataset.headerTone = tone;
+        if (section.dataset.progress !== progress) section.dataset.progress = progress;
+      };
+      scene.eventCallback('onUpdate', publish);
+      publish();
+      const onRefreshInit = () => {
+        measure();
+        climb.duration(startY() / vh());
+      };
+      ScrollTrigger.addEventListener('refreshInit', onRefreshInit);
+      // A refresh re-renders the timeline, possibly without an update afterwards.
+      ScrollTrigger.addEventListener('refresh', publish);
 
       return () => {
-        ScrollTrigger.removeEventListener('refreshInit', measureHeader);
+        ScrollTrigger.removeEventListener('refreshInit', onRefreshInit);
+        ScrollTrigger.removeEventListener('refresh', publish);
         photo.style.removeProperty('--curtain');
+        delete section.dataset.progress;
+        delete section.dataset.headerSupport;
       };
     }, section);
     const start = () => {
       build();
-      // Created after the scenes below it: refresh in page order, so their starts include this pin.
-      ScrollTrigger.sort();
       scheduleScrollRefresh();
     };
+    // Whether there is room for the car is not a media query: a resize that changes it builds the scene again.
+    const onResize = () => {
+      if (!media || cramped(section, stage) === tight) return;
+      media.revert();
+      start();
+    };
+    window.addEventListener('resize', onResize);
     // Under the preloader, when the browser is idle, so the hero photograph paints first; within half a
-    // second in any case. Without it (back to the Home from another page) at once: a pin makes GSAP queue
-    // a forced refresh for the next frame, and built late that refresh stopped the visitor's first scroll.
+    // second in any case. Without it (back to the Home from another page) at once.
     let idle = 0;
     let timer = 0;
     let frame = 0;
@@ -299,13 +367,15 @@ export function useCarHandoffScene(locale: string) {
       if (idle) cancelIdleCallback(idle);
       window.clearTimeout(timer);
       observer.disconnect();
+      window.removeEventListener('resize', onResize);
       ScrollTrigger.removeEventListener('refreshInit', fit);
-      media.revert();
+      media?.revert();
       delete section.dataset.motion;
       delete section.dataset.progress;
       delete section.dataset.headerTone;
+      delete section.dataset.headerSupport;
     };
   }, []);
 
-  return { sectionRef, pinRef };
+  return { sectionRef, stageRef };
 }

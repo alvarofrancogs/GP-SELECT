@@ -8,66 +8,61 @@ gsap.registerPlugin(ScrollTrigger);
 
 export type SceneKind = 'hero' | 'process';
 
-// Scroll per scene, in viewports: 15 % shorter since 17-10-2026 (it took too much scrolling), and on phones
-// shorter again after the user tried it on an iPhone the same day. The hero grew back on 22-10-2026 so its
-// car takes more scroll to advance (the user wanted it "harder") without finishing in the dark.
-const scrollDistance: Record<SceneKind, { desktop: number; mobile: number }> = {
-  hero: { desktop: 2.63, mobile: 1.36 },
-  process: { desktop: 2.55, mobile: 1.6 },
-};
+// All times below are viewports of scroll (one viewport = the stage's height). How long each frame stays
+// stuck is CSS's business (--hold, scenes.css): the script reads it from the two boxes.
 
 // Scrub smoothing in seconds: the car scene carries more inertia than lettering.
 const scrubLag: Record<SceneKind, number> = { hero: 0.7, process: 0.5 };
 // A finger's own momentum already smooths the scroll: with the full lag, the lettering kept drifting after it.
 const TOUCH_LAG = 0.5;
 
+// Take-off: over the end of the hold the content starts up with power1.in across half that scroll, so it is
+// moving at exactly the scroll's speed when the sticky frame lets go: no jolt from still to moving.
+const TAKE_OFF = { desktop: 0.3, mobile: 0.2 };
+
 // Rolling entrance: the rear quarter starts outside the right edge, then the whole car
 // centres over a stationary floor. Translation and wheel rotation share this exact interval.
-// The roll takes 1.19 viewports of scroll on desktop and 0.29 on phones/tablets, where Process starts
-// rising at 0.36 viewports (0.26 of their pin): the car is in by 0.22.
-const HERO_ROLL = { desktop: { start: 0.0404, duration: 0.4538 }, mobile: { start: 0.0092, duration: 0.2151 } };
+const HERO_ROLL = { desktop: { start: 0.106, duration: 1.193 }, mobile: { start: 0.0125, duration: 0.2925 } };
 // Scrub smoothing for the car alone, in seconds: it trails the scroll a little and settles, as the user likes.
 const HERO_ROLL_LAG = 1.3;
 // Once centred the car never stands still while the page scrolls: it keeps rolling forward at this share of
-// its entrance speed until the end of the pin, through the darkening and under Process.
+// its entrance speed until the hero has left the screen, while the camera descends.
 const HERO_DRIFT = 0.4;
+// The headline and its description are gone before the frame lets go.
+const HERO_EXIT = {
+  desktop: { title: 0.32, stagger: 0.1, duration: 0.89, ui: 0.39, uiDuration: 0.53 },
+  mobile: { title: 0.1, stagger: 0.03, duration: 0.3, ui: 0.08, uiDuration: 0.24 },
+};
+// The garage lights go down as the camera leaves: from shortly before the frame lets go until the wall is
+// off screen. Never to black: the floor's own fall into the dark does the rest.
+const DIM = { opacity: 0.6, before: 0.25, after: 0.7 };
 
 // Change ink and its contrast backing together: the wall's bright and dark patches
 // have no shared AA crossover. Fading a dark backing in under black ink would make it worse.
-const HERO_TONE = { light: 0.45, dark: 0.29 };
-const HERO_HEADER_SUPPORT = { opacity: 0.28, end: 0.52 };
+const HERO_TONE_DARK = 0.29;
+const HERO_HEADER_SUPPORT = { opacity: 0.36, end: 0.58 };
 
 function heroHeaderSupport(darkness: number) {
-  if (darkness < HERO_TONE.dark) return 0;
+  if (darkness < HERO_TONE_DARK) return 0;
   return HERO_HEADER_SUPPORT.opacity * Math.max(0,
-    (HERO_HEADER_SUPPORT.end - darkness) / (HERO_HEADER_SUPPORT.end - HERO_TONE.dark));
+    (HERO_HEADER_SUPPORT.end - darkness) / (HERO_HEADER_SUPPORT.end - HERO_TONE_DARK));
 }
-// The hero is fully darkened by the time Process starts to rise over it (scroll distance, in viewports).
-// Process rises over the hero's last viewport, so this moves with the scene's length (the same share of it on phones).
-const HERO_DARKEN_BY = { desktop: 1.58, mobile: 0.91 };
-// Process lands instead of stopping dead: its lettering rises this much lower (in viewports) and, once
-// pinned, keeps rising and slows to rest over twice that scroll. power1.out starts at twice its average
-// speed, so the lettering leaves the scroll at the scroll's own speed, with no hard stop.
+
+// Viewports each Process step dominates, with a crossfade centred on each boundary.
+const STEP = { desktop: 0.459, mobile: 0.288 };
+const CROSSFADE = 0.889;
+// Process lands instead of stopping dead: its lettering rises this much lower and, once the frame sticks,
+// keeps rising and slows to rest over twice that scroll. power1.out starts at twice its average speed,
+// so the lettering leaves the scroll at the scroll's own speed (the take-off, mirrored).
 const PROCESS_LANDING = 0.08;
 
-/** Header tone over the hero, from the visible (scrubbed) state of its layers:
-    `progress` of the car/titles timeline and `darkness` (opacity) of the dark handoff layer. */
-function heroHeaderTone(progress: number, darkness: number, processTop: number, headerHalf: number) {
-  // The opaque Process curtain already sits under the header.
-  if (processTop <= headerHalf) return '';
-  if (darkness >= HERO_TONE.dark) return 'dark';
-  return progress >= HERO_TONE.light ? 'light' : '';
-}
-
-/** Each scene owns its trigger; only the children of its pinned frame move. */
-export function useGsapScene(kind: SceneKind, id: string) {
+/** Each scene is a section in normal flow with one sticky frame; only what is inside the frame moves. */
+export function useGsapScene(kind: SceneKind) {
   const sectionRef = useRef<HTMLElement>(null);
-  const pinRef = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
     const section = sectionRef.current;
-    const pin = pinRef.current;
-    if (!section || !pin) return;
+    if (!section) return;
 
     const matchMedia = gsap.matchMedia();
     matchMedia.add(
@@ -81,6 +76,9 @@ export function useGsapScene(kind: SceneKind, id: string) {
       (context) => {
         const { desktop, reducedMotion, enoughHeight, touch } = context.conditions!;
         const select = gsap.utils.selector(section);
+        const frame = select('[data-scene-frame]')[0] as HTMLElement;
+        const stage = select('[data-scene-stage]')[0] as HTMLElement;
+        const world = select('[data-scene-world]');
         const media = select('[data-scene-media]');
         const wheels = select('[data-hero-wheel]');
         const titles = select('[data-scene-title]');
@@ -95,179 +93,130 @@ export function useGsapScene(kind: SceneKind, id: string) {
           delete section.dataset.headerSupport;
         }
 
-        // Short landscape viewports also use the readable, unpinned layout.
+        // Short landscape viewports also use the readable layout in plain flow.
         if (reducedMotion || !enoughHeight) {
           if (words.length) gsap.set(words, { opacity: 1, filter: 'none' });
           return;
         }
 
-        const distance = scrollDistance[kind][desktop ? 'desktop' : 'mobile'];
-        // The pin's own height (the large viewport, scenes.css), not innerHeight: on phones innerHeight changes
-        // with the URL bar while the CSS overlaps do not, and the scenes came apart.
-        const stage = () => pin.offsetHeight;
+        const size = desktop ? 'desktop' : 'mobile';
+        // The stage's own height (the large viewport, scenes.css), not innerHeight: on phones innerHeight
+        // changes with the URL bar while the CSS boxes do not.
+        const vh = () => stage.offsetHeight;
+        // Frame and section are both sized in lvh, so these counts in viewports hold across refreshes.
+        const hold = (section.offsetHeight - frame.offsetHeight) / vh();
+        const leaving = section.offsetHeight / vh();
+        const takeOff = TAKE_OFF[size];
+        const range = (viewports: number, scrub: number | boolean) => ({
+          trigger: section, start: 'top top', invalidateOnRefresh: true,
+          end: () => `+=${vh() * viewports}`,
+          scrub,
+        });
+
+        // The scene's own timeline runs over the hold, with some lag. All its tweens are reversible.
         const timeline = gsap.timeline({
           defaults: { ease: 'none' },
           scrollTrigger: {
-            id: `scene-${id}`,
-            trigger: section,
-            pin,
-            start: 'top top',
-            end: () => `+=${stage() * distance}`,
-            scrub: scrubLag[kind] * (touch ? TOUCH_LAG : 1),
-            pinSpacing: true,
-            // Process starts with its words already placed: pre-pinning would make them jump.
-            anticipatePin: kind === 'process' ? 0 : 1,
-            // While fixed, the scene's layers may reach below the pin (scenes.css, phone toolbars).
-            toggleClass: { targets: pin, className: 'is-pinned' },
-            invalidateOnRefresh: true,
+            ...range(hold, scrubLag[kind] * (touch ? TOUCH_LAG : 1)),
+            id: `scene-${kind}`,
             onUpdate: (trigger) => {
               section.dataset.progress = trigger.progress.toFixed(4);
             },
           },
         });
+        timeline.to({}, { duration: hold }, 0);
 
-        // All timings below are fractions of a single, reversible scene.
-        timeline.to({ progress: 0 }, { progress: 1, duration: 1 }, 0);
+        // The camera follows the scroll without lag: it must match the scroll's speed where the frame
+        // sticks or lets go.
+        const camera = gsap.timeline({ defaults: { ease: 'none' }, scrollTrigger: range(leaving, true) });
+        camera.to({}, { duration: leaving }, 0);
+        const lift = (targets: gsap.TweenTarget) => camera.fromTo(targets, { y: 0 }, {
+          y: () => -vh() * takeOff / 2,
+          duration: takeOff,
+          ease: 'power1.in',
+          immediateRender: false,
+        }, hold - takeOff);
 
         if (kind === 'hero') {
-          if (media.length) {
-            // Read layout only when GSAP initialises/refreshes, never integrate frame deltas.
-            // CSS supplies the initial left; a centred finish also fits narrow/mobile viewports.
-            const travel = () => {
-              const layout = getComputedStyle(media[0]);
-              return (pin.clientWidth - parseFloat(layout.width)) / 2 - parseFloat(layout.left);
-            };
-            // The car has its own, heavier scrub: it trails the scroll and settles, so it feels weighty.
-            // Car and wheels stay on that one timeline, so the tires never slip.
-            const roll = HERO_ROLL[desktop ? 'desktop' : 'mobile'];
-            const rolling = gsap.timeline({
-              defaults: { ease: 'none' },
-              scrollTrigger: {
-                trigger: section, start: 'top top', invalidateOnRefresh: true,
-                end: () => `+=${stage() * distance}`,
-                scrub: HERO_ROLL_LAG * (touch ? TOUCH_LAG : 1),
-              },
-            });
-            const rollEnd = roll.start + roll.duration;
-            const onward = () => travel() * (1 + HERO_DRIFT * (1 - rollEnd) / roll.duration);
-            const spin = (wheel: Element, distance: number) =>
-              distance / (Math.PI * parseFloat(getComputedStyle(wheel).width)) * 360;
-            rolling.to({}, { duration: 1 }, 0);
-            rolling.to(media, { x: travel, duration: roll.duration }, roll.start);
-            rolling.to(media, { x: onward, duration: 1 - rollEnd }, rollEnd);
-            wheels.forEach((wheel) => {
-              rolling.to(wheel, { rotation: () => spin(wheel, travel()), duration: roll.duration }, roll.start);
-              rolling.to(wheel, { rotation: () => spin(wheel, onward()), duration: 1 - rollEnd }, rollEnd);
-            });
-          }
+          // Read layout only when GSAP initialises/refreshes, never integrate frame deltas.
+          // CSS supplies the initial left; a centred finish also fits narrow/mobile viewports.
+          const travel = () => {
+            const layout = getComputedStyle(media[0]);
+            return (stage.clientWidth - parseFloat(layout.width)) / 2 - parseFloat(layout.left);
+          };
+          // The car has its own, heavier scrub: it trails the scroll and settles, so it feels weighty.
+          // Car and wheels stay on that one timeline, so the tires never slip.
+          const roll = HERO_ROLL[size];
+          const rolling = gsap.timeline({
+            defaults: { ease: 'none' },
+            scrollTrigger: range(leaving, HERO_ROLL_LAG * (touch ? TOUCH_LAG : 1)),
+          });
+          const rollEnd = roll.start + roll.duration;
+          const drift = leaving - rollEnd;
+          const onward = () => travel() * (1 + HERO_DRIFT * drift / roll.duration);
+          const spin = (wheel: Element, distance: number) =>
+            distance / (Math.PI * parseFloat(getComputedStyle(wheel).width)) * 360;
+          rolling.to(media, { x: travel, duration: roll.duration }, roll.start);
+          rolling.to(media, { x: onward, duration: drift }, rollEnd);
+          wheels.forEach((wheel) => {
+            rolling.to(wheel, { rotation: () => spin(wheel, travel()), duration: roll.duration }, roll.start);
+            rolling.to(wheel, { rotation: () => spin(wheel, onward()), duration: drift }, rollEnd);
+          });
+
+          const exit = HERO_EXIT[size];
           titles.forEach((title, index) => {
             timeline.to(title, {
               x: () => window.innerWidth * (index === 0 ? -0.18 : 0.12),
               yPercent: index === 0 ? -65 : -38,
               opacity: 0,
               ...blur(touch, 12),
-              duration: 0.34,
-            }, 0.12 + index * 0.04);
+              duration: exit.duration,
+            }, exit.title + index * exit.stagger);
           });
-          if (ui.length) timeline.to(ui, { autoAlpha: 0, y: -24, duration: 0.2 }, 0.15);
-          // The garage is almost dark before the Process curtain reaches it: no bright photo under a dark page.
-          // One timeline, without scrub lag, owns the dark layer's opacity over the whole pin (positions in
-          // viewports of scroll). A second, lagging timeline on the same property used to leave it at 0.88
-          // after a fast return to the top.
-          const darken = handoff.length ? gsap.timeline({
-            defaults: { ease: 'none' },
-            scrollTrigger: {
-              trigger: section, start: 'top top', scrub: true, invalidateOnRefresh: true,
-              end: () => `+=${stage() * distance}`,
-            },
-          }) : null;
-          if (darken) {
-            const darkenBy = HERO_DARKEN_BY[desktop ? 'desktop' : 'mobile'];
-            const fullyDarkFrom = Math.max(distance * 0.6, darkenBy);
-            darken.to({}, { duration: distance }, 0);
-            darken.fromTo(handoff, { opacity: 0 }, { opacity: 0.88, duration: darkenBy * 2 / 3 }, darkenBy / 3);
-            darken.to(handoff, { opacity: 1, duration: distance - fullyDarkFrom }, fullyDarkFrom);
-          }
+          timeline.to(ui, { autoAlpha: 0, y: -24, duration: exit.uiDuration }, exit.ui);
 
-          // Process rises over the last viewport as an opaque curtain (scenes.css), so the
-          // hero only darkens underneath it. The header follows what is actually visible:
-          // the scrubbed layers, and Process once it reaches the header.
-          const process = document.getElementById('criterio');
-          const header = document.querySelector<HTMLElement>('.site-header');
+          lift(world);
+          camera.fromTo(handoff, { opacity: 0 }, {
+            opacity: DIM.opacity, duration: DIM.before + DIM.after, ease: 'sine.inOut',
+          }, hold - DIM.before);
+
+          // The header follows the lights: its ink turns white once the wall behind it is dim enough.
           const publishTone = () => {
-            const processTop = process?.getBoundingClientRect().top ?? Infinity;
-            const headerHalf = (header?.clientHeight ?? 0) / 2;
-            const darkness = Number(gsap.getProperty(handoff[0] ?? section, 'opacity'));
-            const tone = heroHeaderTone(timeline.progress(), darkness, processTop, headerHalf);
-            const support = (tone === 'dark' ? heroHeaderSupport(darkness) : 0).toFixed(4);
+            const darkness = Number(gsap.getProperty(handoff[0], 'opacity'));
+            const tone = darkness >= HERO_TONE_DARK ? 'dark' : '';
+            const support = heroHeaderSupport(darkness).toFixed(4);
             // Both writes reach the header in one MutationObserver batch, before the next paint.
             if (section.dataset.headerSupport !== support) section.dataset.headerSupport = support;
             if (section.dataset.headerTone !== tone) section.dataset.headerTone = tone;
           };
-          timeline.eventCallback('onUpdate', publishTone);
-          darken?.eventCallback('onUpdate', publishTone);
+          camera.eventCallback('onUpdate', publishTone);
           publishTone();
-          // Pins revert during refresh, and a finished timeline will not update again.
+          // A refresh re-renders the timeline, possibly without an update afterwards.
           ScrollTrigger.addEventListener('refresh', publishTone);
           return () => ScrollTrigger.removeEventListener('refresh', publishTone);
         }
 
-        if (kind === 'process' && words.length) {
-          gsap.set(words, { opacity: 0.26, ...blur(touch, 0.4) });
-          gsap.set(words[0], { opacity: 1, ...blur(touch, 0) });
-          // Animate the whole row so its number, word and detail share one envelope.
-          // Equal dominant intervals: 0–18%, 18–36%, 36–54%, 54–72%.
-          // Each continuous crossfade is centred on the boundary between steps.
-          words.forEach((word, index) => {
-            if (index > 0) {
-              timeline.to(word, { opacity: 1, ...blur(touch, 0), duration: 0.16 }, index * 0.18 - 0.08);
-            }
-            if (index < words.length - 1) {
-              timeline.to(word, { opacity: 0.26, ...blur(touch, 0.4), duration: 0.16 }, (index + 1) * 0.18 - 0.08);
-            }
-          });
-          timeline.to(words, { y: -18, duration: 1 }, 0);
-
-          // CSS overlaps the pins by 75vh. The next scene owns its motion; Process fades its
-          // lettering out, and its frame starts to show under the veil while the last of the
-          // lettering fades, so the screen never sits fully black between the two.
-          // This timeline follows the scroll without lag: the landing must match the scroll's
-          // speed, and the incoming frame must be opaque by the time Process unpins, whatever
-          // the scroll speed.
-          const lettersOut = 0.72;
-          const liftFrom = 0.76;
-          const revealAt = 0.82;
-          const handoffTimeline = gsap.timeline({
-            defaults: { ease: 'none' },
-            scrollTrigger: {
-              trigger: section,
-              start: 'top top',
-              end: () => `+=${stage() * distance}`,
-              scrub: true,
-              invalidateOnRefresh: true,
-            },
-          });
-          handoffTimeline.to({}, { duration: 1 }, 0);
-          const list = words[0].parentElement;
-          handoffTimeline.fromTo([list, ...ui], { y: () => stage() * PROCESS_LANDING }, {
-            y: 0,
-            ease: 'power1.out',
-            duration: (PROCESS_LANDING * 2) / distance,
-          }, 0);
-          handoffTimeline.to([list, ...ui], { opacity: 0, duration: revealAt - lettersOut }, lettersOut);
-          // The incoming frame shows up under a veil of Process's own dark, then the veil lifts like a
-          // curtain with a soft edge. A plain crossfade from dark to the bright sky went through a
-          // whole screen of flat grey on the way.
-          const incoming = document.querySelector('[data-handoff-target="process"]');
-          if (incoming) {
-            const veil = incoming.querySelector('[data-handoff-veil]');
-            // Opacity keeps the scene readable by assistive technology before the handoff.
-            handoffTimeline.fromTo(incoming, { opacity: 0 }, { opacity: 1, duration: revealAt - liftFrom }, liftFrom);
-            if (veil) {
-              handoffTimeline.fromTo(veil, { yPercent: 0 }, { yPercent: -100, duration: 1 - liftFrom }, liftFrom);
-            }
+        const step = STEP[size];
+        const fade = step * CROSSFADE;
+        gsap.set(words, { opacity: 0.26, ...blur(touch, 0.4) });
+        gsap.set(words[0], { opacity: 1, ...blur(touch, 0) });
+        // Animate the whole row so its number, word and detail share one envelope.
+        words.forEach((word, index) => {
+          if (index > 0) {
+            timeline.to(word, { opacity: 1, ...blur(touch, 0), duration: fade }, index * step - fade / 2);
           }
-        }
+          if (index < words.length - 1) {
+            timeline.to(word, { opacity: 0.26, ...blur(touch, 0.4), duration: fade }, (index + 1) * step - fade / 2);
+          }
+        });
+        timeline.to(words, { y: -18, duration: hold }, 0);
+
+        // The lettering lands as the frame sticks and leaves upward with the page; it never fades to black.
+        const lettering = [words[0].parentElement, ...ui];
+        camera.fromTo(lettering, { y: () => vh() * PROCESS_LANDING }, {
+          y: 0, duration: PROCESS_LANDING * 2, ease: 'power1.out',
+        }, 0);
+        lift(lettering);
       },
       section,
     );
@@ -276,7 +225,6 @@ export function useGsapScene(kind: SceneKind, id: string) {
     // refresh for each late image interrupted the scroll on phones.
     refreshAfterFonts();
     const observer = new MutationObserver(scheduleScrollRefresh);
-    // Ignore child-list changes: ScrollTrigger temporarily reparents the pin on refresh.
     observer.observe(section, { characterData: true, subtree: true });
     scheduleScrollRefresh();
 
@@ -288,7 +236,7 @@ export function useGsapScene(kind: SceneKind, id: string) {
       delete section.dataset.headerTone;
       delete section.dataset.headerSupport;
     };
-  }, [id, kind]);
+  }, [kind]);
 
-  return { sectionRef, pinRef };
+  return sectionRef;
 }

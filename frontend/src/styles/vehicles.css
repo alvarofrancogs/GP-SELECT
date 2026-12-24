@@ -24,6 +24,12 @@
 .vehicles-page :is(a, button, select, input) { scroll-margin-top: calc(var(--header-height) + 1.5rem); }
 .vehicle-filters__result { display: flex; flex-direction: column; align-items: flex-end; gap: .65rem; padding-block: 1.5rem; }
 .vehicle-filters__toggle { display: none; }
+/* The accordions' plus and minus: it opens a panel, it does not go anywhere. */
+.vehicle-filters__toggle > .editorial-disclosure__indicator { align-self: center; width: .75rem; height: .75rem; }
+.vehicle-filters__toggle > .editorial-disclosure__indicator::before { width: 100%; }
+.vehicle-filters__toggle > .editorial-disclosure__indicator::after { height: 100%; }
+.vehicle-filters__toggle[aria-expanded='true'] > .editorial-disclosure__indicator { transform: rotate(180deg); }
+.vehicle-filters__toggle[aria-expanded='true'] > .editorial-disclosure__indicator::after { opacity: 0; }
 .vehicle-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: clamp(1.5rem, 3vw, 4rem); }
 .vehicle-grid__more { display: flex; justify-content: center; }
 /* Loading (VehicleGridPlaceholder): the filters' and cards' boxes, with quiet bars where their text will be. */
@@ -49,6 +55,8 @@
 /* Inventory text is free input (model up to 60 chars, URLs in descriptions): a word longer than its line breaks instead of widening the page. */
 .vehicle-card, .vehicle-detail { overflow-wrap: break-word; }
 .vehicle-card__variant { margin-top: .15em; }
+.vehicle-card__identity > *, .vehicle-detail__title > span { text-wrap: balance; }
+.car-name__word { white-space: nowrap; }
 .vehicle-card__facts { margin-top: 1.5rem; font-size: clamp(.75rem, .88vw, 1rem); line-height: 1.65; }
 .vehicle-card__price { margin-top: 1rem; font-size: clamp(1rem, 1.3vw, 1.5rem); }
 .vehicle-card__availability { margin-top: .6rem; color: var(--color-muted); font-size: .75rem; }
@@ -87,6 +95,16 @@
 .vehicle-specs dt { color: var(--color-muted); }
 .vehicle-specs dd { margin: 0; overflow-wrap: anywhere; }
 .vehicle-detail__data .vehicle-specs { margin-block: 2rem; }
+/* Only the list's part is on screen: room for the rest, so what closes the page does not show and then jump away. */
+.vehicle-detail__body--pending { min-height: 100svh; }
+@media (prefers-reduced-motion: no-preference) {
+  .vehicle-detail__body--late > * { animation: vehicle-photo-in 420ms var(--ease-out) both; }
+}
+.vehicle-detail__failed { margin-top: 1.5rem; }
+/* Underlined text buttons start where the text around them does, without the browser's button padding. */
+.vehicle-filters__toggle, .vehicle-detail__failed .editorial-link, .vehicle-gallery__caption .editorial-link { padding-inline: 0; }
+.vehicle-detail__failed p { color: var(--color-muted); font-size: .8rem; }
+.vehicle-detail__failed .editorial-link { margin-top: .5rem; min-height: 2.75rem; font-size: .8rem; }
 /* The detail CTA: a touch larger than the global button text. */
 .vehicle-detail .button { font-size: clamp(.875rem, 1vw, 1rem); }
 .vehicle-detail__data .button { width: 100%; }
@@ -106,24 +124,33 @@
 .vehicle-import { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: end; gap: 10vw; overflow-wrap: normal; }
 .vehicle-import h2 { font-size: clamp(2.5rem, 4.8vw, 6rem); max-width: 17ch; }
 .vehicle-import .editorial-link { margin-top: 2rem; font-size: .85rem; }
-.vehicle-detail__extra { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); align-items: end; gap: 5vw; padding-block: var(--interior-space); }
-.vehicle-detail__extra .editorial-media img, .vehicle-detail__extra .editorial-media__empty { aspect-ratio: 3 / 2; }
-.vehicle-detail__extra-item img { object-fit: var(--vehicle-image-fit); }
-.vehicle-detail__extra-item:nth-child(even) { margin-bottom: 12%; }
 .vehicle-detail__closing { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 2.5rem; border-top: 1px solid var(--interior-rule); }
-/* Without the extra gallery, the dark band's edge is already the divider. */
+/* After the dark band, its edge is already the divider. */
 .interior-band + .vehicle-detail__closing { border-top: 0; }
 .vehicle-detail__closing h2 { max-width: min(22ch, 100%); font-size: clamp(2rem, 3.6vw, 4.5rem); }
 
 .vehicle-gallery { min-width: 0; }
+/* Photos come 3:2, 4:3 and portrait: a 4:3 stage of page paper shows each one whole. */
 .vehicle-gallery__stage { display: grid; background: var(--color-paper); }
 .vehicle-gallery__slide { grid-area: 1 / 1; margin: 0; min-width: 0; opacity: 0; visibility: hidden; transition: opacity 240ms ease, visibility 240ms; }
 .vehicle-gallery__slide.is-active { opacity: 1; visibility: visible; }
-.vehicle-gallery__slide img { width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; }
-.vehicle-gallery__slide img[data-fit='contain'] { object-fit: contain; padding: 1.5rem; }
-.vehicle-gallery__slide video { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: contain; background: var(--color-ink); }
-.vehicle-gallery__caption { display: flex; align-items: baseline; justify-content: space-between; gap: 1.5rem; margin-top: .8rem; font-size: .7rem; color: var(--color-muted); }
+.vehicle-gallery__slide.is-zoomable { cursor: zoom-in; }
+.vehicle-gallery__slide video { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: contain; }
+/* The card-size copy and, over it, the full-size one, in a frame of exactly the photo's shape inside the 4:3 box:
+   never cropped, and the frame (not the box) is what travels between catalogue and vehicle page. */
+.vehicle-photo { position: relative; display: block; width: 100%; aspect-ratio: 4 / 3; container-type: size; }
+.vehicle-photo__frame { position: absolute; inset: 0; margin: auto; display: block;
+  width: min(100cqw, 100cqh * var(--photo-ratio, 1.3333)); height: min(100cqh, 100cqw / var(--photo-ratio, 1.3333)); }
+.vehicle-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.vehicle-gallery__slide .vehicle-photo .vehicle-photo__frame video { height: 100%; max-height: none; aspect-ratio: auto; }
+/* On short windows the stage gives up height rather than let the photo run past the screen. */
+.vehicle-gallery__slide .vehicle-photo { max-height: calc(100svh - var(--header-height) - 2rem); }
+.vehicle-photo img.is-waiting { opacity: 0; }
+.vehicle-photo img.is-fading { animation: vehicle-photo-in 220ms var(--ease-out) both; }
+@keyframes vehicle-photo-in { from { opacity: 0; } }
+.vehicle-gallery__caption { display: flex; align-items: baseline; justify-content: space-between; gap: 1.5rem; margin-top: .8rem; font-size: .75rem; color: var(--color-muted); }
 .vehicle-gallery__caption p { min-width: 0; }
+.vehicle-gallery__caption .editorial-link { flex-shrink: 0; min-height: 2.75rem; align-items: center; }
 .vehicle-gallery__controls { display: flex; justify-content: space-between; align-items: center; gap: 1.5rem; border-block: 1px solid var(--interior-rule); margin-top: 1.5rem; font-size: .8rem; }
 .vehicle-gallery__controls button { min-width: 2.75rem; min-height: 2.75rem; border: 0; background: transparent; font-size: 1.4rem; }
 .vehicle-gallery__controls button:disabled { opacity: .3; cursor: default; }
@@ -134,12 +161,59 @@
 .vehicle-gallery__thumbnails button[data-video] { position: relative; }
 .vehicle-gallery__play { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
 .vehicle-gallery__play svg { width: 1.25rem; height: 1.25rem; fill: var(--color-paper); stroke: var(--color-ink); stroke-width: 1.5; }
-.vehicle-gallery__dialog { width: min(94vw, 1500px); max-width: none; max-height: 94dvh; padding: clamp(1rem, 2.5vw, 3rem); border: 0; background: var(--color-paper); color: var(--color-ink); --interior-rule: var(--color-line); }
-.vehicle-gallery__dialog::backdrop { background: rgb(15 17 18 / .85); }
-.vehicle-gallery__dialog-top { display: flex; justify-content: space-between; align-items: baseline; gap: 1.5rem; font-size: .8rem; margin-bottom: 1.5rem; }
-.vehicle-gallery__dialog > img, .vehicle-gallery__dialog > .vehicle-media-empty { width: 100%; height: min(66dvh, 850px); object-fit: contain; }
-.vehicle-gallery__dialog > video { display: block; width: 100%; height: min(66dvh, 850px); object-fit: contain; background: var(--color-ink); }
-.vehicle-gallery__dialog > p { margin-top: 1rem; font-size: .75rem; }
+/* Enlarged: the whole screen, the photo as large as it fits. */
+.vehicle-gallery__dialog { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; border: 0; overflow: hidden;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background: var(--color-ink); color: var(--color-white); --interior-rule: transparent; }
+.vehicle-gallery__dialog[open] { display: flex; flex-direction: column; }
+.vehicle-gallery__dialog::backdrop { background: var(--color-ink); }
+.vehicle-gallery__dialog :focus-visible { outline: 2px solid var(--color-white); outline-offset: -2px; }
+.vehicle-gallery__dialog-top { display: flex; justify-content: space-between; align-items: center; gap: 1.5rem; padding: .5rem 1rem; font-size: .8rem; }
+.vehicle-gallery__dialog-top p { min-width: 0; }
+.vehicle-gallery__dialog-top .editorial-link { padding-inline: .5rem; flex-shrink: 0; min-width: 2.75rem; min-height: 2.75rem; align-items: center; }
+.vehicle-gallery__media { position: relative; flex: 1; width: 100%; min-height: 0; touch-action: pinch-zoom; -webkit-user-select: none; user-select: none; }
+.vehicle-gallery__media .vehicle-photo { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; }
+.vehicle-gallery__media .vehicle-media-empty { height: 100%; aspect-ratio: auto; }
+video.vehicle-gallery__media { display: block; object-fit: contain; }
+.vehicle-gallery__dialog > p { padding-inline: 1rem; margin-top: .5rem; font-size: .75rem; }
+.vehicle-gallery__dialog .vehicle-gallery__controls { justify-content: center; gap: 2rem; margin-top: 0; padding-block: .5rem; }
+
+/* Catalogue ↔ vehicle page. The photo travels as one thing: the group has the shape of the photo as seen at each end
+   (cropped to 4:3 on the card, whole on the page) and the page's copy fills it, so there is no double exposure, no band
+   around it and no jump at either end. On the way in the card's copy stays whole under it, never seen where the live
+   copy paints: one WebKit build does not paint live copies of named elements, and the photo vanished until the end. */
+::view-transition-group(vehicle-photo) { animation-duration: 480ms; animation-timing-function: var(--ease-out); overflow: clip; }
+::view-transition-old(vehicle-photo), ::view-transition-new(vehicle-photo) { width: 100%; height: 100%; object-fit: cover; animation: none; mix-blend-mode: normal; }
+:root:has(.vehicles-page.is-travel-arrival)::view-transition-new(vehicle-photo) { opacity: 0; }
+/* With only one end (back from another photo, for one) it leaves and arrives with its page. */
+:root:has(.is-travel-arrival)::view-transition-old(vehicle-photo):only-child { opacity: 1; animation: vehicle-page-out 100ms linear both; }
+:root:has(.is-travel-arrival)::view-transition-new(vehicle-photo):only-child { opacity: 1; animation: vehicle-page-in 200ms var(--ease-out) 180ms both; }
+/* The rest of the two pages is never seen at once: the old one leaves, then the new one comes in. */
+:root:has(.is-travel-arrival)::view-transition { background: var(--color-paper); }
+:root:has(.is-travel-arrival)::view-transition-old(root) { animation: vehicle-page-out 100ms linear both; }
+:root:has(.is-travel-arrival)::view-transition-new(root) { animation: vehicle-page-in 200ms var(--ease-out) 180ms both; }
+@keyframes vehicle-page-out { to { opacity: 0; } }
+@keyframes vehicle-page-in { from { opacity: 0; } }
+/* The header is not part of that crossfade, and stays over the photo. */
+:root:active-view-transition:has(.vehicle-detail, .vehicles-page) .site-header { view-transition-name: site-header; }
+:root:active-view-transition:has(.vehicle-detail, .vehicles-page) .header-backdrop { view-transition-name: site-header-glass; }
+/* It was put away: it slides back with the photo instead of appearing. */
+::view-transition-group(site-header), ::view-transition-group(site-header-glass) { animation-duration: 480ms; animation-timing-function: var(--ease-out); z-index: 2; }
+::view-transition-group(site-header-glass) { z-index: 1; }
+/* Same words at both ends: the old copy is enough (and, like the photo's, it always paints). */
+::view-transition-new(site-header), ::view-transition-old(site-header-glass) { display: none; }
+::view-transition-old(site-header), ::view-transition-new(site-header-glass) { animation: none; }
+/* A preview playing on a card stays behind in the old page: a second picture under the travelling one. */
+:root:active-view-transition .vehicle-card__video { visibility: hidden; }
+/* A page reached this way must not fade itself in as well. */
+#main-content:has(> .is-travel-arrival) { animation: none; }
+.is-travel-arrival .interior-header__title { animation: none; }
+/* Turned on after opening a car: the router still repeats its transition on the way back. */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+  ::view-transition-old(*) { display: none; }
+  ::view-transition-new(*) { opacity: 1 !important; }
+}
 
 @media (min-width: 1800px) {
   .vehicle-placeholder__filters { min-height: 111px; }
@@ -172,12 +246,15 @@
   .vehicle-card__link { margin-top: 1rem; }
   .vehicle-closing { margin-top: 4.5rem; }
   .vehicle-detail__title { flex-direction: column; align-items: stretch; gap: .35rem; margin-top: 3rem; }
-  .vehicle-detail__title > .type-display { max-width: none; font-size: clamp(2.5rem, 11vw, 5rem); }
+  .vehicle-detail__title > .type-display { max-width: none; font-size: clamp(1.75rem, 8.6vw, 5rem); }
   .vehicle-detail__title > .type-fine { max-width: none; text-align: left; font-size: clamp(2.25rem, 10vw, 4.5rem); }
   .vehicle-detail__opening { grid-template-columns: minmax(0, 1fr); gap: 2.5rem; }
   .vehicle-detail__data { position: static; }
   .vehicle-detail__price { font-size: 2rem; }
-  .vehicle-detail__data .button { width: auto; }
+  .vehicle-detail__closing .button { width: 100%; }
+  .vehicle-detail__header > .editorial-link, .vehicle-detail--state > .editorial-link, .vehicle-detail__data > .editorial-link,
+  .vehicle-import .editorial-link, .vehicle-state .editorial-link, .vehicle-gallery__caption .editorial-link,
+  .vehicles-page .vehicle-filters .editorial-link { min-height: 2.75rem; align-items: center; }
   .vehicle-detail__data > .editorial-link { display: flex; }
   .vehicle-detail__section { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
   .vehicle-detail__section > h2 { font-size: 1.65rem; }
@@ -185,16 +262,30 @@
   .vehicle-equipment { columns: 1; }
   .vehicle-import { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
   .vehicle-import h2 { font-size: clamp(1.875rem, 9vw, 2.6rem); }
-  .vehicle-detail__extra { grid-template-columns: minmax(0, 1fr); gap: 2.5rem; }
-  .vehicle-detail__extra-item:nth-child(even) { margin-bottom: 0; margin-left: 15%; }
   .vehicle-detail__closing { align-items: flex-start; flex-direction: column; }
-  .vehicle-gallery__stage { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: thin; }
+  /* Edge to edge: the photos cancel the page gutter. */
+  .vehicle-gallery__stage { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: thin; margin-inline: calc(-1 * var(--page-gutter)); }
   .vehicle-gallery__slide { flex: 0 0 100%; opacity: 1; visibility: visible; scroll-snap-align: start; transition: none; }
-  .vehicle-gallery__slide img { aspect-ratio: 4 / 3; }
-  .vehicle-gallery__slide video { aspect-ratio: 4 / 3; }
   .vehicle-gallery__thumbnails { display: none; }
-  .vehicle-gallery__caption { font-size: .625rem; }
-  .vehicle-gallery__dialog { width: 94vw; }
+  .vehicle-gallery__caption { align-items: center; font-size: .75rem; }
+  .vehicle-card .editorial-media figcaption { font-size: .75rem; }
+}
+/* Beside the data column every photo hangs from the title's left edge, whatever its shape. */
+@media (min-width: 768px) {
+  .vehicle-gallery__slide .vehicle-photo__frame { margin: 0 auto auto 0; }
+}
+/* Opening a car shows its photo whole, without scrolling: under a title of up to two lines, the stage takes what is
+   left of the screen and its column narrows with it, so a 3:2 photo still starts at the page's left edge. */
+@media (min-width: 768px) and (min-height: 640px) {
+  .vehicle-detail { --stage: max(22rem, calc(100svh - var(--header-height) - 17.25rem)); padding-top: calc(var(--header-height) + clamp(.5rem, 2svh, 3rem)); }
+  .vehicle-detail__title { margin-block: clamp(1rem, 3svh, 4rem) clamp(1.25rem, 2.5svh, 2rem); }
+  .vehicle-detail__title > .type-display { font-size: clamp(2.5rem, min(5.8vw, 8svh), 7.5rem); }
+  .vehicle-detail__title > .type-fine { font-size: clamp(2rem, min(4.6vw, 6.4svh), 6rem); }
+  .vehicle-detail__opening { grid-template-columns: min(64%, var(--stage) * 1.5) minmax(0, 1fr); }
+  .vehicle-gallery__slide .vehicle-photo, .vehicle-gallery__slide video { max-height: var(--stage); }
+}
+@media (min-width: 768px) and (max-width: 1199px) and (min-height: 640px) {
+  .vehicle-detail__opening { grid-template-columns: min(58%, var(--stage) * 1.5) minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) {
   .vehicle-card__video { transition: none; }

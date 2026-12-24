@@ -1,35 +1,17 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { Header } from '../components/Header';
 import { Footer } from '../components/Footer';
 import { CatalogueCta } from '../components/CatalogueCta';
 import { ConsentBanner } from '../components/ConsentBanner';
 import { GlassScrollbar } from '../components/GlassScrollbar';
 import { Preloader } from '../components/Preloader';
+import { ScrollReset, ScrollRestore } from '../components/ScrollPosition';
 import { useLanguage } from '../i18n/useLanguage';
 import { siteUrl, usePageMeta } from '../lib/usePageMeta';
 import { getStaticPageMeta, legalPageMeta, notFoundMeta, staticPageMeta } from '../lib/pageMeta';
 import { localeOf, localizeHref, matchPage, pageKey, pagePath } from '../i18n/routes';
 import { preloadPublicPage } from '../lib/publicPages';
-
-/** Resets the scroll before the page below creates its pins. Layout effects run in tree order, so this
-    must sit before <main>: otherwise the Home would be built (and painted) at the previous page's scroll. */
-function ScrollReset() {
-  // The page, not its address: switching language keeps the scroll where it was.
-  const page = pageKey(useLocation().pathname);
-  useLayoutEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'instant' });
-    ScrollTrigger.clearScrollMemory();
-  }, [page]);
-  // After a client-side navigation keyboard focus would be lost to <body>: move it to the new page.
-  const first = useRef(true);
-  useEffect(() => {
-    if (first.current) { first.current = false; return; }
-    document.getElementById('main-content')?.focus({ preventScroll: true });
-  }, [page]);
-  return null;
-}
 
 export function SiteLayout() {
   const { pathname } = useLocation();
@@ -73,7 +55,7 @@ export function SiteLayout() {
     try { await preloadPublicPage(href('/vehiculos')); }
     catch { void navigate(href('/vehiculos')); return; }
     if (from !== pageKey(window.location.pathname) || exitRef.current.length) return;
-    // Opacity never changes the containing block of the Home's fixed pins.
+    // Opacity never changes the containing block of the Home's sticky frames.
     const elements = [mainRef.current, link].filter((element): element is HTMLElement => element !== null);
     const animations = elements.map((element) => element.animate(
       [{ opacity: getComputedStyle(element).opacity }, { opacity: 0 }],
@@ -100,13 +82,13 @@ export function SiteLayout() {
 
   return (
     <div className="site-layout">
-      <div className="safari-edge-guard safari-edge-guard--top" aria-hidden="true" />
-      <div className="safari-edge-guard safari-edge-guard--bottom" aria-hidden="true" />
       <a className="skip-link" href="#main-content">{copy.common.skipContent}</a>
       <Preloader />
       <ScrollReset />
       <Header key={page} />
       <main ref={mainRef} key={`page:${page}`} id="main-content" tabIndex={-1}><Outlet /></main>
+      {/* After <main>: it needs the page mounted, with its scenes at their full height. */}
+      <ScrollRestore />
       <Footer />
       <CatalogueCta onNavigate={(link) => void openCatalogue(link)} />
       <GlassScrollbar />
