@@ -39,13 +39,14 @@ const DIM = { opacity: 0.6, before: 0.25, after: 0.7 };
 
 // Change ink and its contrast backing together: the wall's bright and dark patches
 // have no shared AA crossover. Fading a dark backing in under black ink would make it worse.
-const HERO_TONE_DARK = 0.29;
+// On mobile there is no backing, so the ink switches where black and white contrast equally.
+const HERO_TONE_DARK = { desktop: 0.29, mobile: 0.46 };
 const HERO_HEADER_SUPPORT = { opacity: 0.36, end: 0.58 };
 
-function heroHeaderSupport(darkness: number) {
-  if (darkness < HERO_TONE_DARK) return 0;
+function heroHeaderSupport(darkness: number, size: 'desktop' | 'mobile') {
+  if (size === 'mobile' || darkness < HERO_TONE_DARK.desktop) return 0;
   return HERO_HEADER_SUPPORT.opacity * Math.max(0,
-    (HERO_HEADER_SUPPORT.end - darkness) / (HERO_HEADER_SUPPORT.end - HERO_TONE_DARK));
+    (HERO_HEADER_SUPPORT.end - darkness) / (HERO_HEADER_SUPPORT.end - HERO_TONE_DARK.desktop));
 }
 
 // Viewports each Process step dominates, with a crossfade centred on each boundary.
@@ -183,8 +184,8 @@ export function useGsapScene(kind: SceneKind) {
           // The header follows the lights: its ink turns white once the wall behind it is dim enough.
           const publishTone = () => {
             const darkness = Number(gsap.getProperty(handoff[0], 'opacity'));
-            const tone = darkness >= HERO_TONE_DARK ? 'dark' : '';
-            const support = heroHeaderSupport(darkness).toFixed(4);
+            const tone = darkness >= HERO_TONE_DARK[size] ? 'dark' : '';
+            const support = heroHeaderSupport(darkness, size).toFixed(4);
             // Both writes reach the header in one MutationObserver batch, before the next paint.
             if (section.dataset.headerSupport !== support) section.dataset.headerSupport = support;
             if (section.dataset.headerTone !== tone) section.dataset.headerTone = tone;

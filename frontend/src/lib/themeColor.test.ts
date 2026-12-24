@@ -45,3 +45,16 @@ it('turns from the wall to the floor when the floor reaches the top of the scree
   expect(homeThemeColor(THEME.paper)).toBe(THEME.floor);
 });
 
+it('keeps the wall colour when the hero top is positive, and yields once it has scrolled past', () => {
+  document.documentElement.style.setProperty('--page-top', '#c4a98d');
+  document.body.innerHTML = '<div class="hero-stage"></div>';
+  // 0.3 px subpixel settle and 60 px top rubber-band bounce.
+  place({ 'hero-stage': -0.003 });
+  expect(homeThemeColor(THEME.paper)).toBe('#c4a98d');
+  place({ 'hero-stage': -0.6 });
+  expect(homeThemeColor(THEME.paper)).toBe('#c4a98d');
+  // Hero scrolled past the top of the viewport.
+  place({ 'hero-stage': 1.2 });
+  expect(homeThemeColor(THEME.paper)).toBe(THEME.paper);
+});
+

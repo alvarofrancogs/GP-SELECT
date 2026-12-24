@@ -68,3 +68,33 @@ it('backs white ink where a dark stretch of the Home asks for it, and only there
   expect(header.style.getPropertyValue('--header-support')).toBe('');
   stretch.remove();
 });
+
+it('keeps hero surface and tone during top rubber-banding', () => {
+  const hero = document.body.appendChild(document.createElement('section'));
+  hero.id = 'hero';
+  hero.dataset.headerTone = 'light';
+  let top = 0;
+  let scrollY = 0;
+  hero.getBoundingClientRect = () => new DOMRect(0, top, 400, 800);
+  const originalScrollY = Object.getOwnPropertyDescriptor(window, 'scrollY');
+  Object.defineProperty(window, 'scrollY', { configurable: true, get: () => scrollY });
+  try {
+    const { container } = render(<MemoryRouter><LanguageProvider><Page /></LanguageProvider></MemoryRouter>);
+    const header = container.querySelector('header')!;
+    expect(header.dataset.heroSurface).toBe('light');
+    expect(header.dataset.tone).toBe('light');
+    top = 60;
+    scrollY = -60;
+    act(() => { window.dispatchEvent(new Event('scroll')); vi.advanceTimersByTime(50); });
+    expect(header.dataset.heroSurface).toBe('light');
+    expect(header.dataset.tone).toBe('light');
+    scrollY = 0;
+    act(() => { window.dispatchEvent(new Event('scroll')); vi.advanceTimersByTime(50); });
+    expect(header.dataset.heroSurface).toBeUndefined();
+    expect(header.dataset.tone).toBeUndefined();
+  } finally {
+    if (originalScrollY) Object.defineProperty(window, 'scrollY', originalScrollY);
+    else Reflect.deleteProperty(window, 'scrollY');
+    hero.remove();
+  }
+});

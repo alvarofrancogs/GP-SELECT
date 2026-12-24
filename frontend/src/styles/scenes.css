@@ -118,6 +118,21 @@
   .process-word { font-size: min(5.833vw, 9.792rem); }
 }
 
+/* On phones, tablets and touch screens WebKit shows the flat document background under the clock at scrollY <= 0;
+   fill above the frame with --page-top and dissolve the plaster's upper edge into it so no seam appears. */
+@media (max-width: 1199px), (pointer: coarse) {
+  .hero-wall__above { background: var(--page-top); transform: none; }
+  .hero-wall__above > * { display: none; }
+  .hero-wall::after {
+    --wall-fade: linear-gradient(to bottom, #000,
+      rgb(0 0 0 / .97) 10%, rgb(0 0 0 / .9) 20%, rgb(0 0 0 / .78) 30%, rgb(0 0 0 / .65) 40%, rgb(0 0 0 / .5) 50%,
+      rgb(0 0 0 / .35) 60%, rgb(0 0 0 / .22) 70%, rgb(0 0 0 / .1) 80%, rgb(0 0 0 / .03) 90%, rgb(0 0 0 / 0));
+    content: ''; position: absolute; top: -1px; left: 0; right: 0; height: 30cqh;
+    background: var(--page-top);
+    -webkit-mask-image: var(--wall-fade); mask-image: var(--wall-fade);
+  }
+}
+
 @media (min-width: 768px) and (max-width: 1199px) {
   .hero-title { top: 33%; }
   .hero-description { top: 47%; max-width: calc(100% - var(--page-gutter) * 2); }
