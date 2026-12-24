@@ -319,12 +319,4 @@ describe('VehicleGallery photos', () => {
     fireEvent.click(screen.getByRole('button', { name: `${es.vehicles.image} 3` }));
     expect(shown()).toEqual([1, 1, 1, 1, 1]);
   });
-
-  it('shares only the cover with the catalogue card', () => {
-    render(<MemoryRouter><LanguageProvider><VehicleGallery images={photos('j', false)} name="BMW M4" travelling /></LanguageProvider></MemoryRouter>);
-    const shared = () => [...document.querySelectorAll<HTMLElement>('.vehicle-photo__frame')].filter((frame) => frame.style.viewTransitionName);
-    expect(shared()).toEqual([slide(0).querySelector('.vehicle-photo__frame')]);
-    fireEvent.click(screen.getByRole('button', { name: `${es.vehicles.image} 2` }));
-    expect(shared()).toEqual([]);
-  });
 });

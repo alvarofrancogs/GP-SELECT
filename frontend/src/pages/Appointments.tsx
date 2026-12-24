@@ -1,7 +1,6 @@
 import { InteriorPageHeader } from '../components/InteriorPageHeader';
 import { AppointmentForm } from '../components/AppointmentForm';
 import { useLanguage } from '../i18n/useLanguage';
-import '../styles/interiors.css';
 
 /** Citas: a short page, a few lines on what an appointment is for and the request form. */
 export function Appointments() {

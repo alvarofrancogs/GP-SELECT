@@ -37,7 +37,7 @@ it.each(['/contacto', '/CONTACTO/', '/en/contact'])('returns focus to Menu when 
   fireEvent.click(current);
   expect(toggle.getAttribute('aria-expanded')).toBe('false');
   expect(document.activeElement).toBe(toggle);
-  act(() => { vi.advanceTimersByTime(420); });
+  act(() => { vi.advanceTimersByTime(500); });
   expect(document.activeElement).toBe(toggle);
   expect(container.querySelector('header')?.classList.contains('site-header--menu')).toBe(false);
 });

@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { Link, useViewTransitionState } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import type { VehicleSummary } from '../types/vehicle';
 import { useLanguage } from '../i18n/useLanguage';
 import { formatKm, formatPower, formatPrice, translateValue } from '../lib/vehicleFormat';
 import { usePreviewVideo } from '../hooks/usePreviewVideo';
 import { openVehicle, preloadVehicle, stopWhenRemoved } from '../lib/vehiclePreload';
-import { useTravel } from '../lib/catalogueReturn';
+import { tapCar } from '../lib/photoFlight';
 import { CarName } from './VehicleSpecs';
 
 /** `state` travels with the link (the catalogue marks its own cards so the vehicle page can lead back to it). */
@@ -22,21 +22,18 @@ export function VehicleCard({ vehicle, state, headingLevel = 2, priority = false
   const facts = [vehicle.firstRegistrationYear, formatKm(vehicle.mileageKm, locale)].filter((v) => v !== null).join(' · ');
   const mechanical = [formatPower(vehicle.powerHp, locale), translate(vehicle.fuelType), translate(vehicle.transmission)].filter(Boolean).join(' · ');
   const to = href(`/vehiculos/${encodeURIComponent(vehicle.slug)}`);
-  // Only the card being travelled to or from shares its photo with the vehicle page.
-  const travelling = useViewTransitionState(to);
-  const travel = useTravel(to, state);
   // Pointing at a car is asking for it: its data and first full photo jump the preload queue.
   const intent = () => { void preloadVehicle(vehicle.slug); };
   return (
     <Link className={`vehicle-card${sold ? ' vehicle-card--sold' : ''}`} to={to} state={state}
       data-vehicle={vehicle.slug} {...bind} onPointerEnter={(event) => { bind.onPointerEnter(event); intent(); }}
       onFocus={() => { bind.onFocus(); intent(); }} onTouchStart={intent}
-      onClick={(event) => { openVehicle(vehicle.slug); travel(event); }}>
+      onClick={() => { openVehicle(vehicle.slug); tapCar(vehicle.slug); }}>
       <figure className="vehicle-card__media editorial-media">
         {image ? <img ref={stopWhenRemoved} src={image.src} alt={image.temporary ? '' : image.alt ?? name}
-          style={{ objectFit: image.fit, viewTransitionName: travelling ? 'vehicle-photo' : undefined }} data-fit={image.fit}
+          style={{ objectFit: image.fit }} data-fit={image.fit}
           width={image.width ?? 1200} height={image.height ?? 900} fetchPriority={priority ? 'high' : 'auto'}
-          decoding={travelling ? 'sync' : 'async'} onError={() => setFailed(true)} /> : <div className="vehicle-media-empty type-ui">{text.noImage}</div>}
+          decoding="async" onError={() => setFailed(true)} /> : <div className="vehicle-media-empty type-ui">{text.noImage}</div>}
         {!sold && vehicle.video ? <video ref={videoRef} className={`vehicle-card__video${active ? ' is-active' : ''}`}
           style={{ objectFit: vehicle.images?.[0]?.fit }} data-fit={vehicle.images?.[0]?.fit}
           aria-hidden="true" muted playsInline preload="none" tabIndex={-1} disablePictureInPicture /> : null}

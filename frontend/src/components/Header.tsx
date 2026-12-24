@@ -7,9 +7,11 @@ import { scrollToTop } from '../lib/scrollToTop';
 import { footerCopy } from '../i18n/footerCopy';
 import { matchPage, pageKey } from '../i18n/routes';
 import { homeThemeColor, setThemeColor, THEME } from '../lib/themeColor';
+import { setTopColor } from '../lib/pageBackground';
 
-// Matches the curtain's closing transition in global.css: the page stays locked until it has lifted.
-const MENU_CLOSE_MS = 420;
+// A little after the curtain's closing transition in global.css (420 ms): the page stays locked until it has lifted,
+// and Safari must see the curtain gone before the header's row is back under its bar.
+const MENU_CLOSE_MS = 500;
 // Everything behind the open menu: out of the tab order and the accessibility tree while it covers them.
 const BEHIND_MENU = '#main-content, .site-footer, .catalogue-cta, .skip-link';
 // The Home's scroll scenes keep the see-through header when it returns.
@@ -102,7 +104,10 @@ export function Header() {
       else header.style.removeProperty('--header-support');
 
       // The browser's own bar, where it takes a colour, matches what is at the top of the page.
-      if (hero) setThemeColor(homeThemeColor(dark ? THEME.dark : THEME.paper));
+      const surface = dark ? THEME.dark : THEME.paper;
+      const color = hero ? homeThemeColor(surface) : surface;
+      setThemeColor(color);
+      setTopColor(color);
     }
     // Never cancel a pending frame: while a scrubbed scene keeps publishing its tone, that would
     // starve the update and leave the previous contrast on screen.
@@ -137,6 +142,7 @@ export function Header() {
       delete header.dataset.heroSurface;
       header.style.removeProperty('--header-support');
       setThemeColor(THEME.paper);
+      setTopColor('');
     };
   }, [page]);
 

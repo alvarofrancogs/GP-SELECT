@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Link, useLocation, useNavigationType, useSearchParams, useViewTransitionState } from 'react-router-dom';
+import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
 import { gsap } from 'gsap';
 import { InteriorPageHeader } from '../components/InteriorPageHeader';
 import { VehicleGrid, VehicleGridPlaceholder } from '../components/VehicleGrid';
@@ -12,19 +12,16 @@ import type { VehicleSummary } from '../types/vehicle';
 import { qualificationUrl } from '../lib/qualification';
 import { catalogueReturn, rememberCatalogue } from '../lib/catalogueReturn';
 import { preloadCatalogue } from '../lib/vehiclePreload';
+import { landOnCatalogue, leaveCatalogue } from '../lib/photoFlight';
 import { publicPages } from '../lib/publicPages';
-import '../styles/interiors.css';
 import '../styles/vehicles.css';
 
 export function Vehicles() {
   const { copy, href } = useLanguage();
   const text = copy.vehicles;
   const [params, setParams] = useSearchParams();
-  const { key, pathname, search, state } = useLocation();
+  const { key, search, state } = useLocation();
   const navigationType = useNavigationType();
-  // Arrived by the photo's transition: the page does not fade itself in on top of it (vehicles.css).
-  const travelling = useViewTransitionState(pathname);
-  const [arrivedByTransition] = useState(travelling);
   // Back from a vehicle page (browser back or its «← Vehicles» link) to the same filters: the same batch and scroll.
   // A fresh visit from the menu, or a reload (the return point lives in memory), starts at the top.
   const [restore] = useState(() => {
@@ -68,8 +65,13 @@ export function Vehicles() {
   // Runs after SiteLayout's scroll reset (tree order), once the list is on the page.
   const ready = status === 'ready';
   useLayoutEffect(() => {
-    if (ready && restore) window.scrollTo({ top: restore.scrollY, behavior: 'instant' });
+    if (!ready || !restore) return;
+    window.scrollTo({ top: restore.scrollY, behavior: 'instant' });
+    // The car's photo travels back to its card from where it was on the car's page.
+    landOnCatalogue();
   }, [ready, restore]);
+  // Leaving for a car: its card's photo is where the one on the car's page starts from.
+  useLayoutEffect(() => leaveCatalogue, []);
   // A list that had to be waited for (the placeholder showed) settles in instead of popping up: the filters, then
   // each card's text. The photo boxes stay: they are the placeholder's own grey boxes.
   const pageRef = useRef<HTMLElement>(null);
@@ -104,7 +106,7 @@ export function Vehicles() {
     if (value) next.set(key, value); else next.delete(key);
     setParams(next, { preventScrollReset: true, replace: typing });
   }
-  return <article ref={pageRef} className={`interior-page vehicles-page${arrivedByTransition ? ' is-travel-arrival' : ''}`}>
+  return <article ref={pageRef} className="interior-page vehicles-page">
     <InteriorPageHeader {...text} />
     {status === 'loading' ? <VehicleGridPlaceholder label={text.loading} /> : null}
     {status === 'error' ? <div className="vehicle-state" role="alert"><p className="type-lede">{text.error}</p><button className="editorial-link type-ui" onClick={() => { setStatus('loading'); setAttempt(attempt + 1); }}>{text.retry}</button></div> : null}

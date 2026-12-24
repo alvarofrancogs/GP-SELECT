@@ -2,9 +2,9 @@
 html { color: var(--color-ink); /* focused fields and links stay clear of the fixed catalogue pill */ scroll-padding-bottom: 6.5rem; }
 #main-content:focus { outline: none; }
 body { margin: 0; font-family: var(--font-family); font-stretch: var(--width-body); font-size: var(--text-base); font-weight: var(--weight-body); -webkit-font-smoothing: antialiased; }
-/* #root paints the page. The document's background is what shows past its ends when it is pulled (rubber band,
-   pull-to-refresh) and what Safari puts behind its bars where nothing is drawn: the colour at the top of the page,
-   then the footer's once the end is reached, so neither pull uncovers a strip that does not belong. */
+/* #root paints the page. The document's background shows above it when it is pulled (rubber band,
+   pull-to-refresh) and tints Safari 26's bar under the clock: here the colour at the top of the page, for the first
+   paint. lib/pageBackground.ts then follows what is at the top of the screen. */
 #root { background: var(--color-paper); }
 :root { --page-top: var(--color-paper); }
 :root:has(.hero-scene) { --page-top: #c6b6a4; } /* sampled warm plaster at the garage's upper edge */
@@ -12,10 +12,6 @@ body { margin: 0; font-family: var(--font-family); font-stretch: var(--width-bod
   :root:has(.hero-scene) { --page-top: #d6c1ad; }
 }
 body { background-color: var(--page-top); }
-@supports (animation-timeline: scroll()) {
-  body { animation: page-ends linear both; animation-timeline: scroll(root); }
-}
-@keyframes page-ends { 0%, 99% { background-color: var(--page-top); } to { background-color: var(--color-dark); } }
 body, #root { min-width: 320px; }
 button, input, select, textarea { font: inherit; }
 button, a { -webkit-tap-highlight-color: transparent; }
@@ -49,10 +45,10 @@ dialog { overscroll-behavior: contain; }
 .skip-link:focus { transform: translateY(0); }
 /* Safari 26 paints its status bar solid in the colour of a fixed layer at the top edge that is at least 90% as
    wide as the screen (WebKit, LocalFrameView::fixedContainerEdges). Slightly narrower, the header leaves the bar
-   see-through; .header-inner spans the full width again, so nothing in it moves. The open menu keeps the solid
-   paper above and below it. */
-.site-header { --header-inset: 6.5vw; position: fixed; top: 0; left: var(--header-inset); right: var(--header-inset); z-index: var(--z-header); color: var(--color-ink); }
-.site-header--menu { --header-inset: 0px; }
+   see-through; .header-inner spans the full width again, so nothing in it moves. It never widens, not even with
+   the menu open: Safari keeps the last colour it took from a <header> long after it stops counting. */
+:root { --header-inset: 6.5vw; --header-rise: 0px; --header-slide: 260ms; }
+.site-header { position: fixed; top: 0; left: var(--header-inset); right: var(--header-inset); z-index: var(--z-header); color: var(--color-ink); }
 .site-header[data-surface='dark'] { color: var(--color-white); }
 .site-header[data-tone='light'] { color: var(--color-ink); mix-blend-mode: normal; }
 .site-header[data-tone='dark'] { color: var(--color-white); mix-blend-mode: normal; }
@@ -62,16 +58,18 @@ dialog { overscroll-behavior: contain; }
 /* Quick return (Header.tsx): the header slides away while reading down and comes back on the way up.
    Over page content it uses frosted glass, the same glass as the catalogue pill; at the top and over
    the Home's scenes it stays see-through. Explicit surface tones preserve the flags' colours. */
-.site-header, .header-backdrop { transition: transform 260ms var(--ease-out); }
-.site-header[data-hidden], .header-backdrop[data-hidden] { transform: translateY(-100%); }
+.site-header, .header-backdrop { transition: transform var(--header-slide) var(--ease-out); }
+.site-header[data-hidden], .header-backdrop[data-hidden] { transform: translateY(calc(-100% - var(--header-rise))); }
 /* The open menu lives inside the header: never slid away under it. */
 .site-header.site-header--menu[data-hidden] { transform: none; }
-.header-backdrop { position: fixed; inset: 0 0 auto; z-index: calc(var(--z-header) - 1); height: var(--header-height); pointer-events: none; opacity: 0;
+/* Its fixed box is as narrow as the header's, or Safari would paint its bar after the glass and keep that colour. */
+.header-backdrop { position: fixed; inset: 0 var(--header-inset) auto; z-index: calc(var(--z-header) - 1); height: var(--header-height); pointer-events: none; }
+.header-backdrop::before { content: ''; position: absolute; inset: calc(-1 * var(--header-rise)) calc(-1 * var(--header-inset)) 0; opacity: 0;
   background: rgb(245 242 236 / .72); box-shadow: inset 0 -1px 0 rgb(16 17 18 / .08);
   -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4);
-  transition: opacity 200ms var(--ease-out), transform 260ms var(--ease-out), background-color 200ms var(--ease-out); }
-.header-backdrop[data-glass] { opacity: 1; }
-.header-backdrop[data-glass='dark'] { background: rgb(9 10 12 / .55); box-shadow: inset 0 -1px 0 rgb(255 252 247 / .1); }
+  transition: opacity 200ms var(--ease-out), background-color 200ms var(--ease-out); }
+.header-backdrop[data-glass]::before { opacity: 1; }
+.header-backdrop[data-glass='dark']::before { background: rgb(9 10 12 / .55); box-shadow: inset 0 -1px 0 rgb(255 252 247 / .1); }
 .site-header[data-glass='light'] { mix-blend-mode: normal; color: var(--color-ink); }
 .site-header[data-glass='dark'] { mix-blend-mode: normal; color: var(--color-white); }
 .header-inner { position: relative; height: var(--header-height); margin-inline: calc(-1 * var(--header-inset)); padding-inline: var(--page-gutter); display: flex; align-items: center; justify-content: space-between; gap: var(--space-5); }
@@ -79,12 +77,17 @@ dialog { overscroll-behavior: contain; }
 .site-header[data-hero-surface='light']:not(.site-header--menu) { color: #000; mix-blend-mode: normal; }
 .site-header[data-hero-surface='dark']:not(.site-header--menu) { color: #fffcf7; mix-blend-mode: normal; }
 /* Only the middle of the Home's gradients needs a backing (Header.tsx: --header-support). No time-based
-   transition: white ink and backing must switch together, then its opacity follows the scene in either direction. */
-.site-header:not(.site-header--menu, [data-hidden]) .header-inner::before {
+   transition: white ink and backing must switch together, then its opacity follows the scene in either direction.
+   It reaches below the header's box, so it is always there as a layer of its own (will-change) and only its opacity
+   changes: repainted inside the header, WebKit left the part below as a band. On phones it also starts from nothing,
+   or it would begin with an edge under the clock, where the page goes on. */
+.header-inner::before {
   content: ''; position: absolute; inset: 0 0 -3rem; z-index: -1; pointer-events: none;
   background: linear-gradient(to bottom, #090a0c 0% 50%, rgb(9 10 12 / 0));
   opacity: var(--header-support, 0);
+  will-change: opacity;
 }
+.site-header--menu .header-inner::before, .site-header[data-hidden] .header-inner::before { opacity: 0; }
 .site-header[data-hero-surface]:not(.site-header--menu) .language-switcher svg { outline: 1px solid currentColor; outline-offset: 1px; }
 .header-nav, .header-actions { display: flex; align-items: center; gap: clamp(1rem, 2.9vw, 3.5rem); }
 .header-nav { font-family: var(--font-family); font-size: var(--header-nav-size); }
@@ -142,6 +145,10 @@ dialog { overscroll-behavior: contain; }
      links rise through their masks and the rules draw in. It lifts faster than it falls. */
   .site-header.site-header--open, .site-header.site-header--menu, .site-header.site-header--menu[data-tone] { mix-blend-mode: normal; color: var(--color-ink); text-shadow: none; }
   .site-header--menu button { text-shadow: none; }
+  /* At the top edge Safari then finds the curtain, which is paper and is forgotten once hidden, not this row. */
+  .site-header--menu .header-inner { visibility: hidden; }
+  .site-header--menu .header-inner > * { visibility: visible; }
+  .header-inner::before { background: linear-gradient(to bottom, rgb(9 10 12 / 0), rgb(9 10 12 / .7) .8rem, #090a0c 1.5rem 50%, rgb(9 10 12 / 0)); }
   .site-header--menu .header-brand { filter: none; }
   .mobile-nav {
     position: fixed; inset: 0; z-index: -1;
@@ -235,10 +242,26 @@ html:is(.lang-out, .lang-in) :is(a:not(.header-brand, .footer-brand, .catalogue-
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0s !important; animation-duration: 0s !important; }
-  /* Not motion: the page's end colours follow the scroll position, and a zero duration would jump to the footer's. */
-  body { animation-duration: auto !important; }
   /* The menu's staggered delays would still hold it (and its links) on screen with zero-length transitions. */
   .site-header, .site-header *, .site-header *::before, .site-header *::after { transition-delay: 0s !important; }
+}
+
+/* What is fixed at the screen's edges: the header, and the footer's dark below the end of the page. */
+.site-edges { position: relative; z-index: var(--z-header); }
+.page-end { display: none; }
+/* Phones and tablets. Safari 26 shows the page under its bars, but cuts a fixed box there unless one of its parents
+   has a layer of its own that is not the page's (will-change; a transform would unfix it). With one, the header's
+   sheet goes on up under the clock, and the footer's dark down behind the toolbar, where the document has ended.
+   The sheet is solid: inside that layer glass has nothing to blur. */
+@media (max-width: 1199px), (pointer: coarse) {
+  :root { --header-rise: 100px; --header-slide: 320ms; }
+  .site-edges { will-change: opacity; }
+  .header-backdrop::before, .header-backdrop[data-glass='light']::before { background: var(--color-paper); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .header-backdrop[data-glass='dark']::before { background: var(--color-dark); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  /* Its first pixels lie over the footer's last ones: wholly outside the screen it would not be fixed. */
+  .page-end { display: block; position: fixed; top: calc(100% - .75rem); left: var(--header-inset); right: var(--header-inset); height: calc(.75rem + 50vh); pointer-events: none; visibility: hidden; }
+  .page-end::before { content: ''; position: absolute; inset: 0 calc(-1 * var(--header-inset)); background: var(--color-dark); }
+  html[data-page-end] .page-end { visibility: visible; }
 }
 
 /* Explicit flag colours stay intact; the current language is underlined. */
@@ -255,8 +278,8 @@ html:is(.lang-out, .lang-in) :is(a:not(.header-brand, .footer-brand, .catalogue-
 .language-switcher a[aria-current='true'] .language-switcher__active { opacity: 1; }
 .language-switcher a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 /* A solid paper surface keeps returning navigation legible over these forms and lists. */
-body:has(:is(.contact-page, .import-page, .vehicles-page)) .header-backdrop[data-glass='light'] {
-  background: var(--color-paper); backdrop-filter: none;
+body:has(:is(.contact-page, .import-page, .vehicles-page)) .header-backdrop[data-glass='light']::before {
+  background: var(--color-paper); -webkit-backdrop-filter: none; backdrop-filter: none;
 }
 /* Keep the brand clear of the language flags on narrow public pages without shrinking tap targets. */
 @media (max-width: 374px) {

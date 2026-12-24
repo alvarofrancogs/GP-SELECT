@@ -271,6 +271,9 @@ export function useCarHandoffScene(locale: string) {
       scene.fromTo(select('[data-handoff-overcast]'), { opacity: 0 }, { opacity: 1, duration: weatherTo - weatherFrom }, weatherFrom);
       scene.fromTo(select('[data-handoff-grade]'), { backgroundColor: '#ffffff' },
         { backgroundColor: '#b9bfc9', duration: weatherTo - weatherFrom }, weatherFrom);
+      // The sky above the frame takes over from the dawn as the weather starts, while both are still near sunny.
+      scene.fromTo(select('[data-handoff-above]'), { opacity: 0 },
+        { opacity: 1, duration: (weatherTo - weatherFrom) / 5 }, weatherFrom);
       // Ink over the bright sky, white over the overcast one: switched while no lettering is shown.
       scene.fromTo(section, { '--handoff-ink': '#101112' }, { '--handoff-ink': '#fffcf7', duration: 0.05 * pace }, AT.ink);
       const [contrastFrom, contrastTo] = AT.contrast;

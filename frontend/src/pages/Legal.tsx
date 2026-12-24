@@ -3,7 +3,6 @@ import { legalConfig } from '../config/legal';
 import { legalPages, legalUi, pendingLabels } from '../i18n/legalCopy';
 import type { LegalBlock, LegalDoc, LegalInline } from '../i18n/legalCopy';
 import { useLanguage } from '../i18n/useLanguage';
-import '../styles/interiors.css';
 import '../styles/legal.css';
 
 /** One run of legal text. A missing holder detail is marked, never filled with a guess. */

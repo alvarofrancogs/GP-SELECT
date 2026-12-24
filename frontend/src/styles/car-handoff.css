@@ -12,7 +12,9 @@
   /* How far the camera has risen when the frame lets go (useCarHandoffScene reads it from .car-handoff__onward). */
   --take-off: calc(var(--lvh) * 15);
   position: relative;
+  /* A layer of its own, like every section with a stuck frame (scenes.css). */
   z-index: 0;
+  transform: translateZ(0);
   background: var(--color-dark);
 }
 .car-handoff__frame, .car-handoff__camera { position: relative; }
@@ -56,6 +58,28 @@
    lands from lower down, and that stretch is the same night. */
 .car-handoff__dawn-dark { position: absolute; inset: calc(var(--lvh) * -15) 0 49%; }
 .car-handoff[data-motion='static'] .car-handoff__dawn { display: none; }
+
+/* The sky above the frame (--above-frame, tokens.css), mirrored like the dawn and lit like the frame. Hidden while
+   it is sunny, so the dawn shows as it is (useCarHandoffScene). It lies over the frame's own light by 2px, so no
+   line shows at the join, and fades out upward. */
+.car-handoff__above {
+  position: absolute;
+  z-index: 9;
+  left: 0;
+  right: 0;
+  bottom: calc(100% - 2px);
+  height: calc(var(--above-frame) * 2);
+  overflow: hidden;
+  isolation: isolate;
+  opacity: 0;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(transparent, #000 50%);
+  mask-image: linear-gradient(transparent, #000 50%);
+}
+/* Past the clipped edge: a plate ending on it left a row uncovered, painted in the light's own colour. */
+.car-handoff__above .car-handoff__dawn-sky { bottom: -2px; }
+.car-handoff__above [data-handoff-overcast] { opacity: 0; }
+.car-handoff[data-motion='static'] .car-handoff__above { display: none; }
 
 /* The world stays still while the car moves: only the weather changes. */
 .car-handoff__world { position: absolute; inset: 0; z-index: 1; }

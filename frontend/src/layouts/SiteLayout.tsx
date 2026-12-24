@@ -12,6 +12,7 @@ import { siteUrl, usePageMeta } from '../lib/usePageMeta';
 import { getStaticPageMeta, legalPageMeta, notFoundMeta, staticPageMeta } from '../lib/pageMeta';
 import { localeOf, localizeHref, matchPage, pageKey, pagePath } from '../i18n/routes';
 import { preloadPublicPage } from '../lib/publicPages';
+import { watchPageEnd } from '../lib/pageBackground';
 
 export function SiteLayout() {
   const { pathname } = useLocation();
@@ -20,6 +21,9 @@ export function SiteLayout() {
   const navigate = useNavigate();
   const mainRef = useRef<HTMLElement>(null);
   const exitRef = useRef<Animation[]>([]);
+
+  // The footer's dark goes on below the end of the page (.page-end in global.css).
+  useEffect(() => watchPageEnd(), []);
 
   useEffect(() => {
     // Delegation covers the header, footer and in-page links, including keyboard and touch intent.
@@ -85,7 +89,10 @@ export function SiteLayout() {
       <a className="skip-link" href="#main-content">{copy.common.skipContent}</a>
       <Preloader />
       <ScrollReset />
-      <Header key={page} />
+      <div className="site-edges">
+        <Header key={page} />
+        <div className="page-end" aria-hidden="true" />
+      </div>
       <main ref={mainRef} key={`page:${page}`} id="main-content" tabIndex={-1}><Outlet /></main>
       {/* After <main>: it needs the page mounted, with its scenes at their full height. */}
       <ScrollRestore />

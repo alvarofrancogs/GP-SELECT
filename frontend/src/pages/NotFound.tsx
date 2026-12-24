@@ -2,7 +2,6 @@ import { Link } from 'react-router-dom';
 import { Button } from '../components/Button';
 import { Container } from '../components/Container';
 import { useLanguage } from '../i18n/useLanguage';
-import '../styles/interiors.css';
 
 export function NotFound() {
   const { copy, href } = useLanguage();

@@ -11,6 +11,9 @@ export function HeroScene() {
       {/* The first view: a screen tall, everything on it measured against its own box. */}
       <div className="hero-stage" data-scene-stage>
         <div className="hero-wall" aria-hidden="true">
+          <div className="hero-wall__above">
+            <AssetSlot asset={sceneAssets.heroBackground} label="" background priority="high" />
+          </div>
           <AssetSlot asset={sceneAssets.heroBackground} label={copy.common.backgroundAsset} background priority="high" />
         </div>
         <div className="hero-floor" aria-hidden="true">

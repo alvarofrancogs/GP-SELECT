@@ -10,16 +10,30 @@ Reglas leídas en el código de WebKit (`Source/WebCore/page/LocalFrameView.cpp`
 - Si no la encuentra, el borde queda translúcido (el «liquid glass»): se ve la página pasando por debajo.
 - `theme-color` no interviene en Safari 26. Sí tiñe la barra en Safari 15–18 y en Chrome de Android. Que una escena esté fijada no obliga por sí solo a tener barras sólidas: depende del candidato encontrado por el hit-test.
 - Lo que se ve al tirar más allá de los extremos de la página es el fondo del documento (`body` sobre `html`).
+- **Safari recuerda el último color** (`Page::updateFixedContainerEdges`). Si ya no hay candidato, conserva el color mientras el último elemento siga en el documento y sea visible; si es un `<header>` (arriba) o un `<footer>` (abajo), aunque esté oculto. Por eso ninguna caja de la cabecera debe ser candidata ni un instante.
+- Con `backdrop-filter` en el candidato no toma su color: pinta la barra con el fondo del documento.
+
+## Lo que se ve fuera del viewport de layout (grabación del iPhone, 24-12-2026, Safari 26, 402×874)
+
+- La página se ve unos 62 pt por encima (bajo la hora) y hasta unos 94 pt por debajo (tras la barra). Un marco `sticky; top: 0` se pega al borde del viewport de layout, así que encima de él asoma lo que haya allí.
+- **WebKit recorta al viewport de layout las capas `fixed` y `sticky` que cuelgan directamente de la capa de la página** (`RenderLayerCompositor::viewportConstrainedSublayers`, `ClippingAndAnchor`). Si entre medias hay un ancestro con capa propia, no las recorta (`Anchor`). Era la causa de las franjas negras del hero: el BMW no las tenía porque su sección ya estaba en una capa. `overflow` y `clip-path` no intervienen.
+- Para dar capa a un ancestro: `transform: translateZ(0)` si dentro no hay nada `fixed`; `will-change: opacity` si lo hay (un `transform` lo desfijaría). `will-change` tiene un tope de superficie y WebKit lo ignora si se pasa: solo en cajas pequeñas.
+- Donde no hay candidato, el velo bajo la hora toma el fondo del documento (`_updateTopScrollPocketCaptureColor`).
+- Una capa que desborda la caja que la pinta puede dejar restos al cambiar su opacidad (la sombra bajo el logo).
 
 ## Cómo lo aplica la web
 
-- **Cabecera:** su caja fija mide el 87 % del ancho (`--header-inset: 6.5vw`). `.header-inner` vuelve a ocupar el 100 %, así que el logo, el menú y los idiomas no se mueven. Resultado: arriba el borde es translúcido en todas las páginas.
-- **Menú abierto:** la cabecera vuelve al 100 % (`.site-header--menu`), y las dos barras quedan de papel sólido, como una hoja.
-- **Escenas de la Home (24-12-2026):** ya no hay pins ni guardas. Hero, Process y BMW son secciones en flujo normal con un marco `position: sticky` de al menos 118lvh, que por alto es `Larger` y no puede ser candidato viewport-sized. Lo que sobra del marco por abajo continúa la escena, así que nunca asoma un fondo distinto. **Ninguna caja `fixed` o `sticky` nueva debe medir entre el 90 % y el 105 % de la pantalla en los dos ejes.** Comprobado en WebKit de escritorio; falta confirmarlo en un iPhone real.
-- **`theme-color` (Safari 15–18 y Chrome de Android):** sigue el color de lo que hay arriba en la Home (`lib/themeColor.ts`) y vuelve a papel en el resto.
-- **Al tirar (y «tirar para recargar», activo de nuevo):** `#root` pinta la página, y el fondo de `body` sigue el scroll (`animation-timeline: scroll(root)`):
-  - en la parte de arriba, el color de lo que hay arriba (el cielo del hero en la Home, papel en el resto);
-  - en el último 1 %, el negro del pie.
-
-  En Safari anterior al 26 queda siempre el color de arriba. Con «reducir movimiento» se mantiene, porque no es movimiento.
+- **Cabecera y cristal:** sus cajas fijas miden el 87 % del ancho (`--header-inset: 6.5vw`), también con el menú abierto, así que nunca son candidatas. `.header-inner` y `.header-backdrop::before` vuelven a ocupar el 100 %.
+- **`.site-edges`** envuelve la cabecera y tiene capa propia en móvil y tableta. Así la hoja de la cabecera sube `--header-rise` (100 px) por detrás de la hora, sin depender del color de Safari. En esos tamaños la hoja es opaca: dentro de esa capa el desenfoque no ve la página. Escondida, la cabecera sube también esos 100 px.
+- **Final de página:** `.page-end`, en la misma capa, sigue el negro del pie por debajo del documento. `lib/pageBackground.ts` la enseña solo al llegar al final (`data-page-end`).
+- **Fondo de contraste de la cabecera:** `.header-inner::before` existe siempre en su propia capa y solo cambia su opacidad. En móvil empieza transparente, para no cortar bajo la hora.
+- **Menú abierto:** en el borde de arriba Safari encuentra `.mobile-nav` (papel) y no la fila de la cabecera, que se oculta sin ocultar su contenido. Al cerrarse queda `visibility: hidden` y Safari olvida el color; la fila vuelve 80 ms después (`MENU_CLOSE_MS`).
+- **Pantalla de carga:** mide justo la pantalla, a propósito: las barras salen del mismo blanco y se olvidan al quitarla.
+- **Escenas de la Home:** Hero, Process y BMW son secciones en flujo normal, cada una con capa propia (`translateZ(0)`), y un marco `position: sticky` de al menos 118lvh, que por alto es `Larger` y no puede ser candidato. **Ninguna caja `fixed` o `sticky` nueva debe medir el 90 % del ancho o más, salvo que se quiera una barra sólida.**
+- **Encima de los marcos** cada escena pinta al menos `--above-frame` (12lvh y no menos de 100 px, `tokens.css`):
+  - Hero: la pared en espejo, dentro del mundo;
+  - BMW: mientras hace sol se ve el amanecer; cuando cambia el tiempo lo tapa `.car-handoff__above`, el mismo cielo en espejo con las mismas luces;
+  - Process: oscuro sobre oscuro, no necesita nada.
+- **`theme-color` (Safari 15–18 y Chrome de Android) y fondo del documento (Safari 26):** el mismo color, el de lo que hay arriba en la pantalla (`lib/themeColor.ts`, en octavos para no repintar en cada píxel). Antes de cargar el JS vale `--page-top`.
+- Comprobado en WebKit y Chromium de escritorio, emulando las dos franjas. Ninguno reproduce el recorte ni las barras de iOS: **falta confirmarlo en un iPhone real.**
 - **Historial en un iPhone real (23-10-2026, Safari 26.6.1 y Chrome iOS):** con los pins, dos guardas fijas de 8 px arriba y abajo no funcionaron; sobre Hero, Process y CarHandoff las barras seguían sólidas. Una réplica del hit-test decía lo contrario: en el dispositivo Safari parece muestrear dentro de las barras (bajo la hora y sobre la barra inferior), donde las guardas de 8 px no llegan. Probado y descartado: pins fijos con borde transparente hasta 115lvh (23-10, peor en el iPhone) y escenas `sticky` de 115lvh en táctil (23-10; el usuario prefirió dejar la Home como estaba, 24-10; en diciembre pidió que la Home fuera un solo plano y se retomaron con otra composición). Lo único validado en el iPhone es una capa fija aislada de `calc(100lvh * 1.15)` en una página de laboratorio.

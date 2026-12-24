@@ -2,7 +2,6 @@ import { Link } from 'react-router-dom';
 import { InteriorPageHeader } from '../components/InteriorPageHeader';
 import { useLanguage } from '../i18n/useLanguage';
 import { qualificationUrl } from '../lib/qualification';
-import '../styles/interiors.css';
 
 export function About() {
   const { copy, href } = useLanguage();

@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { siteUrl, usePageMeta } from '../lib/usePageMeta';
 import { getVehiclePageMeta, notFoundMeta } from '../lib/pageMeta';
 import type { ReactNode } from 'react';
-import { Link, useLocation, useViewTransitionState } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Button } from '../components/Button';
 import { VehicleGallery } from '../components/VehicleGallery';
 import { CarName, VehicleSpecs } from '../components/VehicleSpecs';
@@ -12,8 +12,8 @@ import { cachedVehicle, consumeInitialVehicle, getInitialVehicle, getVehicle, is
 import type { VehicleDetail as Vehicle } from '../types/vehicle';
 import { formatKm, formatPower, formatPrice, formatRegistration, translateValue, vehicleLabel } from '../lib/vehicleFormat';
 import { qualificationUrl } from '../lib/qualification';
-import { catalogueReturn, useTravel } from '../lib/catalogueReturn';
-import '../styles/interiors.css';
+import { catalogueReturn } from '../lib/catalogueReturn';
+import { landOnCar, leaveCar } from '../lib/photoFlight';
 import '../styles/vehicles.css';
 
 export function VehicleDetail({ slug }: { slug: string }) {
@@ -24,7 +24,7 @@ export function VehicleDetail({ slug }: { slug: string }) {
 function VehicleDetailContent({ slug }: { slug: string }) {
   const { copy, locale, href } = useLanguage();
   const text = copy.vehicles;
-  const { key, pathname, state } = useLocation();
+  const { key, state } = useLocation();
   // Opened from the catalogue: «← Vehicles» goes back to the same filters, batch and scroll.
   const [from] = useState(() => (state as { fromCatalogue?: boolean } | null)?.fromCatalogue ? catalogueReturn() : null);
   const [initialVehicle] = useState(() => getInitialVehicle(slug, key));
@@ -41,12 +41,13 @@ function VehicleDetailContent({ slug }: { slug: string }) {
   const [stale, setStale] = useState(first.stale);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  // The catalogue's photo travels into the gallery, and back.
-  const travelling = useViewTransitionState(pathname);
-  const [arrivedByTransition] = useState(travelling);
+  // The catalogue's photo travels into the gallery, and back (however this page is left).
+  useLayoutEffect(() => {
+    landOnCar(slug);
+    return () => leaveCar(slug);
+  }, [slug]);
   const backTo = href('/vehiculos') + (from?.search ?? '');
   const backState = from ? { fromVehicle: true } : undefined;
-  const travelBack = useTravel(backTo, backState);
   useEffect(() => {
     consumeInitialVehicle();
     if (initialVehicle && attempt === 0) return;
@@ -64,23 +65,20 @@ function VehicleDetailContent({ slug }: { slug: string }) {
     robots: vehicle === null ? 'noindex' : 'index,follow',
     tabTitle: vehicle === null ? `${text.notFound} · GP SELECT` : undefined,
   });
-  const back = <Link className="editorial-link type-ui" to={backTo} state={backState} onClick={travelBack}><span aria-hidden="true">←</span>{text.back}</Link>;
+  const back = <Link className="editorial-link type-ui" to={backTo} state={backState}><span aria-hidden="true">←</span>{text.back}</Link>;
   const retry = <button className="editorial-link type-ui" onClick={() => { setFailed(false); setAttempt(attempt + 1); }}>{text.retry}</button>;
   if (vehicle === undefined) return <article className="interior-page vehicle-detail vehicle-detail--state">{back}<div className="vehicle-state" role={failed ? 'alert' : 'status'}>{failed ? <h1 className="type-lede">{text.detailError}</h1> : <p className="type-lede">{text.detailLoading}</p>}{failed ? retry : null}</div></article>;
   if (!vehicle) return <article className="interior-page vehicle-detail vehicle-detail--state">{back}<div className="vehicle-state"><h1 className="type-display">{text.notFound}</h1><Link className="editorial-link type-ui" to={href(qualificationUrl({ intent: 'import', source: 'vehicle-not-found' }))}>{text.search}<span aria-hidden="true">→</span></Link></div></article>;
 
   // Data that had to be waited for settles in (vehicles.css) instead of popping up.
-  return <VehicleDetailView vehicle={vehicle} back={back} travelling={travelling}
-    className={`${first.vehicle ? '' : 'vehicle-detail--arrive'}${arrivedByTransition ? ' is-travel-arrival' : ''}`}
+  return <VehicleDetailView vehicle={vehicle} back={back} className={first.vehicle ? '' : 'vehicle-detail--arrive'}
     pending={!complete && !failed} late={Boolean(first.vehicle) && !first.complete && complete}
     notice={failed && (!complete || stale) ? <div className="vehicle-detail__failed" role="alert"><p className="type-ui">{text.detailError}</p>{retry}</div> : null} />;
 }
 
 /** Presentational detail, shared with the private admin preview. */
-export function VehicleDetailView({ vehicle, back, className = '', travelling = false, pending = false, late = false, notice = null }: {
+export function VehicleDetailView({ vehicle, back, className = '', pending = false, late = false, notice = null }: {
   vehicle: Vehicle; back: ReactNode; className?: string;
-  /** Its photo is in a view transition with the catalogue card. */
-  travelling?: boolean;
   /** Only the list's part is here: room is kept for what is coming; `late`: it has just arrived. */
   pending?: boolean; late?: boolean;
   notice?: ReactNode;
@@ -119,7 +117,7 @@ export function VehicleDetailView({ vehicle, back, className = '', travelling = 
       <h1 className="vehicle-detail__title"><span className="type-display"><CarName make={vehicle.make} model={vehicle.model} /></span>{vehicle.variant ? ' ' : null}{vehicle.variant ? <span className="type-fine">{vehicle.variant}</span> : null}</h1>
     </header>
     <div className="vehicle-detail__opening">
-      <VehicleGallery images={vehicle.images ?? []} name={name} video={vehicle.video} travelling={travelling} />
+      <VehicleGallery images={vehicle.images ?? []} name={name} video={vehicle.video} />
       <aside className="vehicle-detail__data" aria-label={text.specifications}>
         {sold ? <p className="vehicle-detail__price type-ui" role="status">{text.soldNotice}</p> : <p className="vehicle-detail__price type-ui type-numeric">{formatPrice(vehicle.priceEur, locale, text.onRequest)}</p>}
         {vehicle.availability === 'reserved' || vehicle.availability === 'coming-soon' ? <p className="vehicle-detail__availability type-ui">{vehicle.availability === 'reserved' ? text.reserved : text.comingSoon}</p> : null}

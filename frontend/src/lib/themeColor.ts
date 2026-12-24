@@ -13,9 +13,10 @@ export const THEME = {
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
 const smooth = (value: number) => clamp(value) ** 2 * (3 - 2 * clamp(value));
 
-/** A colour between two #rrggbb ones, in sixteen steps: the bar is not rewritten at every pixel. */
+/** A colour between two #rrggbb ones, in eight steps: neither the bar nor the document's background (a repaint of
+    the whole page) is rewritten at every pixel. */
 export function mixColor(from: string, to: string, amount: number) {
-  const step = Math.round(clamp(amount) * 16) / 16;
+  const step = Math.round(clamp(amount) * 8) / 8;
   return `#${[1, 3, 5].map((at) => {
     const [a, b] = [from, to].map((color) => parseInt(color.slice(at, at + 2), 16));
     return Math.round(a + (b - a) * step).toString(16).padStart(2, '0');
