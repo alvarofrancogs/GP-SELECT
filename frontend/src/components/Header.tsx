@@ -78,7 +78,8 @@ export function Header() {
     let frame = 0;
     function updateContrast() {
       if (!header) return;
-      const y = header.offsetHeight / 2;
+      // Follow top rubber-banding so the hero stays under the sample point while scrollY is negative.
+      const y = header.offsetHeight / 2 + Math.max(0, -window.scrollY);
       const dark = darkUnder(y);
       // A scene's tone counts only while that scene is what lies under the header.
       const under = dark ? undefined : scenes.find((scene) => covers(scene, y));

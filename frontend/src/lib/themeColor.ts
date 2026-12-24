@@ -26,7 +26,8 @@ export function mixColor(from: string, to: string, amount: number) {
 /** How far down an element the top edge of the screen is (0–1), or null when it is not there. */
 function into(element: Element | null) {
   const box = element?.getBoundingClientRect();
-  return box && box.height && box.top <= 0 && box.bottom > 0 ? -box.top / box.height : null;
+  // A sticky frame can settle a fraction of a pixel below 0.
+  return box && box.height && box.top <= 1 && box.bottom > 0 ? Math.max(0, -box.top / box.height) : null;
 }
 
 /** The colour at the top of the screen on the Home, from where its stretches are and how far their lights have
@@ -48,7 +49,9 @@ export function homeThemeColor(elsewhere: string) {
   const descent = into(find('.hero-descent'));
   if (descent !== null) return mixColor(mixColor(THEME.floor, THEME.dark, dim), THEME.dark, smooth(descent));
   if (into(find('.process-scene')) !== null) return THEME.dark;
-  if (into(find('.hero-stage')) === null) return elsewhere;
+  // The hero is first on the page: during top rubber-banding its top goes positive, yet its wall still leads.
+  const heroStage = find('.hero-stage')?.getBoundingClientRect();
+  if (!heroStage || !heroStage.height || heroStage.bottom <= 0) return elsewhere;
   // The floor's own top edge: where it falls on the screen depends on its shape.
   const floor = find('.hero-floor')?.getBoundingClientRect();
   const wall = getComputedStyle(document.documentElement).getPropertyValue('--page-top').trim();

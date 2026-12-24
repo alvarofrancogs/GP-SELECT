@@ -134,6 +134,11 @@
   .catalogue-cta[data-tone='light'] .catalogue-cta__body { background: rgb(245 242 236 / .92); }
 }
 
+/* Leave quickly on touch so the pill does not linger over scrolling headlines. */
+@media (pointer: coarse) {
+  .catalogue-cta[data-away]:not(:focus-visible) { transition: color 350ms var(--ease-out), opacity 120ms var(--ease-out), translate 120ms var(--ease-out); }
+}
+
 @media (hover: none), (pointer: coarse) {
   .catalogue-cta__body { transition: background-color 350ms var(--ease-out), box-shadow 350ms var(--ease-out), opacity calc(var(--duration-ui) * .6) var(--ease-out); }
   .catalogue-cta:not([aria-disabled='true']):active .catalogue-cta__body { opacity: .8; }

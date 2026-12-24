@@ -8,8 +8,14 @@ body { margin: 0; font-family: var(--font-family); font-stretch: var(--width-bod
 #root { background: var(--color-paper); }
 :root { --page-top: var(--color-paper); }
 :root:has(.hero-scene) { --page-top: #c6b6a4; } /* sampled warm plaster at the garage's upper edge */
-@media (max-width: 767px), (max-width: 1199px) and (max-aspect-ratio: 1/1) {
+@media (max-width: 1199px), (pointer: coarse) {
+  :root:has(.hero-scene) { --page-top: #b39e85; }
+}
+@media (max-width: 1199px) and (max-aspect-ratio: 1/1), (pointer: coarse) and (max-aspect-ratio: 1/1) {
   :root:has(.hero-scene) { --page-top: #d6c1ad; }
+}
+@media (max-width: 767px) {
+  :root:has(.hero-scene) { --page-top: #c4a98d; }
 }
 body { background-color: var(--page-top); }
 body, #root { min-width: 320px; }
@@ -256,6 +262,10 @@ html:is(.lang-out, .lang-in) :is(a:not(.header-brand, .footer-brand, .catalogue-
 @media (max-width: 1199px), (pointer: coarse) {
   :root { --header-rise: 100px; --header-slide: 320ms; }
   .site-edges { will-change: opacity; }
+  /* Fade almost in place so brand, flags and menu never cross the status-bar clock; the sheet still rises away. */
+  .header-inner { transition: opacity 220ms var(--ease-out); }
+  .site-header[data-hidden]:not(.site-header--menu) { transform: translateY(-.75rem); pointer-events: none; }
+  .site-header[data-hidden]:not(.site-header--menu) .header-inner { opacity: 0; transition-duration: 140ms; }
   .header-backdrop::before, .header-backdrop[data-glass='light']::before { background: var(--color-paper); -webkit-backdrop-filter: none; backdrop-filter: none; }
   .header-backdrop[data-glass='dark']::before { background: var(--color-dark); -webkit-backdrop-filter: none; backdrop-filter: none; }
   /* Its first pixels lie over the footer's last ones: wholly outside the screen it would not be fixed. */
